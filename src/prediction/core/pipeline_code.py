@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional
 
 import pandas as pd
 
+from core.config import OPTIONS
 from core.store import dataset_meta, list_meta, load_history, require_dataset
 
 PIPELINE_SECTIONS = ["clean", "transform", "merge", "train", "chart"]
@@ -500,11 +501,7 @@ def _training_section(df: pd.DataFrame, history: dict) -> dict:
 
 
 
-_CHART_LABELS = {
-    "bar": "Barras", "pie": "Dona", "line": "Distribución", "scatter": "Dispersión",
-    "box": "Cajas", "heatmap": "Heatmap de correlación", "treemap": "Treemap",
-    "histogram": "Histograma", "funnel": "Embudo", "radar": "Radar",
-}
+_CHART_LABELS = {chart["id"]: chart["label"] for chart in OPTIONS["charts"]}
 
 
 def _chart_columns(chart: dict) -> List[str]:

@@ -31,14 +31,13 @@ from __future__ import annotations
 
 import os
 import warnings
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
-import yaml
 from fastapi import APIRouter, HTTPException
 
+from core.config import load_config
 from core.store import (
     dataset_meta,
     load_history,
@@ -53,10 +52,7 @@ warnings.filterwarnings("ignore")
 router = APIRouter()
 
 
-_CONFIG = yaml.safe_load(
-    Path(os.getenv("MODELS_CONFIG") or Path(__file__).parent.parent / "core" / "models.yaml")
-    .read_text(encoding="utf-8")
-)
+_CONFIG = load_config("models.yaml", "MODELS_CONFIG")
 
 CLASSIFICATION_MODELS = _CONFIG["classification"]
 REGRESSION_MODELS = _CONFIG["regression"]

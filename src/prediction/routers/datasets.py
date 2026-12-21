@@ -11,6 +11,7 @@ import pandas as pd
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 
+from core.config import OPTIONS
 from core.engine import DEFAULT_ENGINE, SUPPORTED_ENGINES, read_csv
 from core.store import (
     archives,
@@ -33,6 +34,11 @@ router = APIRouter()
 
 
 # ── List ───────────────────────────────────────────────────────────────
+@router.get("/options")
+def options():
+    return OPTIONS
+
+
 @router.get("/datasets")
 async def list_datasets():
     """

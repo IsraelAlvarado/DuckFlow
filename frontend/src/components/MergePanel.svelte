@@ -31,6 +31,7 @@
     right_on?: string;
   }
 
+  export let options: any = null;
   export let datasets: Dataset[] = [];
   export let apiBase = 'http://127.0.0.1:8000';
 
@@ -57,12 +58,7 @@
   // Reset join column when datasets change
   $: if (sharedCols.length) onCol = sharedCols[0];
 
-  const joinTypes = [
-    { val: 'inner', label: 'INNER', desc: 'Solo filas con coincidencia en ambos lados' },
-    { val: 'left', label: 'LEFT', desc: 'Todas las filas del dataset izquierdo' },
-    { val: 'right', label: 'RIGHT', desc: 'Todas las filas del dataset derecho' },
-    { val: 'outer', label: 'OUTER', desc: 'Todas las filas de ambos datasets' },
-  ];
+  $: joinTypes = options?.merge.join_types ?? [];
 
   async function executeMerge(): Promise<void> {
     if (!leftId || !rightId) return;
@@ -195,17 +191,17 @@
             <!-- svelte-ignore a11y-click-events-have-key-events -->
             <!-- svelte-ignore a11y-no-static-element-interactions -->
             <div
-              on:click={() => howJoin = jt.val}
+              on:click={() => howJoin = jt.id}
               style="
                 padding: 12px; border-radius: 7px; cursor: pointer; text-align: center;
-                border: 2px solid {howJoin === jt.val ? '#3b82f6' : '#e2e8f0'};
-                background: {howJoin === jt.val ? '#eff6ff' : 'white'};
+                border: 2px solid {howJoin === jt.id ? '#3b82f6' : '#e2e8f0'};
+                background: {howJoin === jt.id ? '#eff6ff' : 'white'};
               "
             >
-              <p style="margin: 0 0 4px; font-size: 13px; font-weight: 700; color: {howJoin === jt.val ? '#1d4ed8' : '#334155'};">
+              <p style="margin: 0 0 4px; font-size: 13px; font-weight: 700; color: {howJoin === jt.id ? '#1d4ed8' : '#334155'};">
                 {jt.label}
               </p>
-              <p style="margin: 0; font-size: 11px; color: #64748b; line-height: 1.4;">{jt.desc}</p>
+              <p style="margin: 0; font-size: 11px; color: #64748b; line-height: 1.4;">{jt.description}</p>
             </div>
           {/each}
         </div>

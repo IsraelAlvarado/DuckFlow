@@ -39,18 +39,16 @@
   let chartNumCol2 = '';
   let chartType    = 'bar';
 
-  const CHART_TYPES = [
-    { value: 'bar',       label: 'Barras'        },
-    { value: 'pie',       label: 'Dona / Pie'    },
-    { value: 'line',      label: 'Distribución'  },
-    { value: 'scatter',   label: 'Dispersión'    },
-    { value: 'box',       label: 'Cajas (Box)'   },
-    { value: 'heatmap',   label: 'Heatmap Corr.' },
-    { value: 'treemap',   label: 'Treemap'       },
-    { value: 'histogram', label: 'Histograma'    },
-    { value: 'funnel',    label: 'Embudo'        },
-    { value: 'radar',     label: 'Radar'         },
-  ];
+  let options: any = null;
+  $: chartTypes = options?.charts ?? [];
+  $: chartInputs = chartTypes.find((c: any) => c.id === chartType)?.inputs ?? [];
+
+  async function loadOptions(): Promise<void> {
+    try {
+      const res = await fetch(`${API}/api/v1/options`);
+      if (res.ok) options = await res.json();
+    } catch (e) { console.error(e); }
+  }
 
   let showExportPanel   = false;
   let exportFormat: 'py' | 'ipynb' = 'ipynb';
@@ -144,10 +142,6 @@
     if (!chartNumCol2 || !meta.numeric_columns.includes(chartNumCol2))
       chartNumCol2 = meta.numeric_columns[1] ?? meta.numeric_columns[0] ?? '';
   }
-
-  const needsCat  = ['bar', 'pie', 'treemap', 'funnel', 'radar'];
-  const needsNum2 = ['scatter'];
-  const numOnly   = ['line', 'box', 'histogram'];
 
   async function buildChart(): Promise<void> {
     if (!selectedDatasetId) return;
@@ -338,7 +332,7 @@
     }
   }
 
-  onMount(refreshDatasets);
+  onMount(() => { refreshDatasets(); loadOptions(); });
 
   const tabs = [
     { id: 'eda',       label: 'Análisis'   },
@@ -449,6 +443,7 @@
 
       {:else if activeTab === 'clean'}
         <CleaningPanel
+          {options}
           datasetId={selectedDatasetId}
           datasetMeta={selectedMeta}
           apiBase={API}
@@ -458,6 +453,7 @@
 
       {:else if activeTab === 'transform'}
         <TransformPanel
+          {options}
           datasetId={selectedDatasetId}
           datasetMeta={selectedMeta}
           {datasets}
@@ -468,6 +464,7 @@
 
       {:else if activeTab === 'merge'}
         <MergePanel
+          {options}
           {datasets}
           apiBase={API}
           on:refresh={refreshDatasets}
@@ -492,17 +489,17 @@
           {:else}
             <div class="chart-config">
               <div class="chart-type-row">
-                {#each CHART_TYPES as ct}
+                {#each chartTypes as ct}
                   <button
                     class="ct-btn"
-                    class:ct-active={chartType === ct.value}
-                    on:click={() => { chartType = ct.value; chartOptions = {}; chartError = ''; }}
+                    class:ct-active={chartType === ct.id}
+                    on:click={() => { chartType = ct.id; chartOptions = {}; chartError = ''; }}
                   >{ct.label}</button>
                 {/each}
               </div>
 
               <div class="col-selectors">
-                {#if needsCat.includes(chartType) && selectedMeta?.categorical_columns?.length}
+                {#if chartInputs.includes('category') && selectedMeta?.categorical_columns?.length}
                   <div class="field-group">
                     <label class="field-label" for="chart-cat">Categoría</label>
                     <select id="chart-cat" class="select" bind:value={chartCatCol}>
@@ -513,11 +510,11 @@
                   </div>
                 {/if}
 
-                {#if !needsCat.includes(chartType) || needsNum2.includes(chartType) || numOnly.includes(chartType)}
+                {#if chartInputs.includes('x')}
                   {#if selectedMeta?.numeric_columns?.length}
                     <div class="field-group">
                       <label class="field-label" for="chart-num">
-                        {needsNum2.includes(chartType) ? 'Eje X' : 'Métrica'}
+                        {chartInputs.includes('y') ? 'Eje X' : 'Métrica'}
                       </label>
                       <select id="chart-num" class="select" bind:value={chartNumCol}>
                         {#each selectedMeta.numeric_columns as col}
@@ -528,7 +525,7 @@
                   {/if}
                 {/if}
 
-                {#if needsNum2.includes(chartType) && selectedMeta?.numeric_columns?.length}
+                {#if chartInputs.includes('y') && selectedMeta?.numeric_columns?.length}
                   <div class="field-group">
                     <label class="field-label" for="chart-num2">Eje Y</label>
                     <select id="chart-num2" class="select" bind:value={chartNumCol2}>
@@ -539,7 +536,7 @@
                   </div>
                 {/if}
 
-                {#if chartType === 'heatmap' || chartType === 'box' || chartType === 'radar'}
+                {#if chartInputs.includes('auto')}
                   <div class="field-group" style="align-self:flex-end;">
                     <p class="field-label" style="margin-bottom:4px;">Auto-selección</p>
                     <span style="font-size:11px;color:#64748b;line-height:1.4;">

@@ -33,6 +33,7 @@
     duplicates: number;
   }
 
+  export let options: any = null;
   export let datasetId: string | null = null;
   export let datasetMeta: DatasetMeta | null = null;
   export let apiBase = 'http://127.0.0.1:8000';
@@ -62,12 +63,14 @@
   let overwrite = false;
 
   $: cols = datasetMeta?.columns ?? [];
+  $: if (options && !options.clean.operators.includes(filterRows.operator))
+       filterRows.operator = options.clean.operators[0];
   $: numericCols = datasetMeta?.numeric_columns ?? [];
   $: categoricalCols = datasetMeta?.categorical_columns ?? [];
 
   // ── Helpers ──
   function addFillOp(): void {
-    fillOps = [...fillOps, { column: cols[0] ?? '', method: 'mean', value: '' }];
+    fillOps = [...fillOps, { column: cols[0] ?? '', method: options.clean.fill_methods[0].id, value: '' }];
   }
   function removeFillOp(i: number): void { fillOps = fillOps.filter((_, idx) => idx !== i); }
 
@@ -77,7 +80,7 @@
   function removeRenameOp(i: number): void { renameOps = renameOps.filter((_, idx) => idx !== i); }
 
   function addConvertOp(): void {
-    convertOps = [...convertOps, { column: cols[0] ?? '', dtype: 'numeric' }];
+    convertOps = [...convertOps, { column: cols[0] ?? '', dtype: options.clean.dtypes[0].id }];
   }
   function removeConvertOp(i: number): void { convertOps = convertOps.filter((_, idx) => idx !== i); }
 
@@ -152,19 +155,10 @@
     window.open(`${apiBase}/api/v1/export/${id}`, '_blank');
   }
 
-  // UI helpers
-  const methodLabels: Record<string, string> = {
-    mean: 'Media', median: 'Mediana', mode: 'Moda',
-    ffill: 'Forward fill', bfill: 'Backward fill', value: 'Valor fijo',
-  };
-  const dtypeLabels: Record<string, string> = {
-    numeric: 'Numérico', datetime: 'Fecha/Hora', string: 'Texto', category: 'Categoría',
-  };
-  const operatorLabels = ['==', '!=', '>', '<', '>=', '<=', 'contains'];
 </script>
 
 <div style="height: 100%; overflow-y: auto; padding: 20px; max-width: 900px; margin: 0 auto;">
-  {#if !datasetId}
+  {#if !datasetId || !options}
     <div style="display: flex; align-items: center; justify-content: center; height: 200px; color: #94a3b8; flex-direction: column; gap: 12px;">
       <span style="font-size: 40px;"></span>
       <p style="margin: 0;">Selecciona un dataset para limpiar.</p>
@@ -221,7 +215,7 @@
             {#each cols as col}<option value={col}>{col}</option>{/each}
           </select>
           <select bind:value={op.method} style={selectStyle}>
-            {#each Object.entries(methodLabels) as [v, l]}<option value={v}>{l}</option>{/each}
+            {#each options.clean.fill_methods as m}<option value={m.id}>{m.label}</option>{/each}
           </select>
           {#if op.method === 'value'}
             <input bind:value={op.value} placeholder="Valor" style={inputStyle} />
@@ -276,7 +270,7 @@
             {#each cols as col}<option value={col}>{col}</option>{/each}
           </select>
           <select bind:value={filterRows.operator} style={selectStyle}>
-            {#each operatorLabels as op}<option value={op}>{op}</option>{/each}
+            {#each options.clean.operators as op}<option value={op}>{op}</option>{/each}
           </select>
           <input bind:value={filterRows.value} placeholder="Valor de comparación" style={inputStyle} />
         </div>
@@ -299,7 +293,7 @@
           </select>
           <span style="color: #94a3b8;">→</span>
           <select bind:value={op.dtype} style={selectStyle}>
-            {#each Object.entries(dtypeLabels) as [v, l]}<option value={v}>{l}</option>{/each}
+            {#each options.clean.dtypes as d}<option value={d.id}>{d.label}</option>{/each}
           </select>
           <button on:click={() => removeConvertOp(i)} style={removeBtnStyle}>×</button>
         </div>

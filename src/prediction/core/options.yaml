@@ -1,0 +1,83 @@
+clean:
+  fill_methods:
+    - {id: mean, label: Media}
+    - {id: median, label: Mediana}
+    - {id: mode, label: Moda}
+    - {id: ffill, label: Forward fill}
+    - {id: bfill, label: Backward fill}
+    - {id: value, label: Valor fijo}
+  dtypes:
+    - {id: numeric, label: Numérico}
+    - {id: datetime, label: Fecha/Hora}
+    - {id: string, label: Texto}
+    - {id: category, label: Categoría}
+  operators: ["==", "!=", ">", "<", ">=", "<=", contains]
+
+transform:
+  operations:
+    - {id: scale, label: Escalado}
+    - {id: encode, label: Codificacion}
+    - {id: groupby, label: Agrupar}
+    - {id: bin, label: Binning}
+    - {id: date_features, label: Fecha a Features}
+    - {id: log_transform, label: Log Transform}
+    - {id: rolling, label: Rolling Window}
+    - {id: lag, label: Lag Feature}
+    - {id: concat, label: Concatenar}
+    - {id: remove_outliers, label: Quitar Outliers}
+    - {id: pivot, label: Pivot Table}
+  scale_methods:
+    - {id: minmax, label: Min-Max (0-1)}
+    - {id: standard, label: "Estandar (media=0, sigma=1)"}
+    - {id: robust, label: Robusto (usa IQR)}
+  encode_methods:
+    - {id: onehot, label: One-Hot (columnas dummy)}
+    - {id: label, label: Label Encoding (enteros)}
+  bin_methods:
+    - {id: cut, label: cut (anchos iguales)}
+    - {id: qcut, label: qcut (frecuencias iguales)}
+  log_bases:
+    - {id: e, label: Natural (ln)}
+    - {id: "10", label: Log10}
+    - {id: "2", label: Log2}
+  outlier_methods:
+    - {id: iqr, label: IQR (rango intercuartilico)}
+    - {id: zscore, label: Z-Score}
+  group_aggs: [sum, mean, median, count, min, max, std]
+  rolling_aggs: [mean, median, sum, std, min, max]
+  pivot_aggs: [mean, median, sum, count, min, max]
+  date_features: [year, month, day, dayofweek, quarter, week, hour, is_weekend]
+  defaults:
+    operation: scale
+    scale_method: minmax
+    encode_method: onehot
+    group_agg: sum
+    bins: 5
+    bin_method: cut
+    date_features: [year, month, day, dayofweek]
+    log_base: e
+    rolling_window: 7
+    rolling_agg: mean
+    lag_periods: 1
+    outlier_method: iqr
+    outlier_threshold: 1.5
+    pivot_agg: mean
+
+merge:
+  join_types:
+    - {id: inner, label: INNER, description: Solo filas con coincidencia en ambos lados}
+    - {id: left, label: LEFT, description: Todas las filas del dataset izquierdo}
+    - {id: right, label: RIGHT, description: Todas las filas del dataset derecho}
+    - {id: outer, label: OUTER, description: Todas las filas de ambos datasets}
+
+charts:
+  - {id: bar, label: Barras, inputs: [category]}
+  - {id: pie, label: Dona / Pie, inputs: [category]}
+  - {id: line, label: Distribución, inputs: [x]}
+  - {id: scatter, label: Dispersión, inputs: [x, y]}
+  - {id: box, label: Cajas (Box), inputs: [auto]}
+  - {id: heatmap, label: Heatmap Corr., inputs: [auto]}
+  - {id: treemap, label: Treemap, inputs: [category]}
+  - {id: histogram, label: Histograma, inputs: [x]}
+  - {id: funnel, label: Embudo, inputs: [category]}
+  - {id: radar, label: Radar, inputs: [category, auto]}

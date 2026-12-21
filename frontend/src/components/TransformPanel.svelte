@@ -16,6 +16,7 @@
     total_features: number;
   }
 
+  export let options: any = null;
   export let datasetId: string | null = null;
   export let datasetMeta: DatasetMeta | null = null;
   export let datasets: any[] = [];
@@ -140,25 +141,29 @@
     }
   }
 
-  const OPS: { value: string; label: string }[] = [
-    { value: 'scale',           label: 'Escalado'         },
-    { value: 'encode',          label: 'Codificacion'     },
-    { value: 'groupby',         label: 'Agrupar'          },
-    { value: 'bin',             label: 'Binning'          },
-    { value: 'date_features',   label: 'Fecha a Features' },
-    { value: 'log_transform',   label: 'Log Transform'    },
-    { value: 'rolling',         label: 'Rolling Window'   },
-    { value: 'lag',             label: 'Lag Feature'      },
-    { value: 'concat',          label: 'Concatenar'       },
-    { value: 'remove_outliers', label: 'Quitar Outliers'  },
-    { value: 'pivot',           label: 'Pivot Table'      },
-  ];
+  $: config = options?.transform;
+  $: if (config) applyDefaults(config.defaults);
 
-  const DATE_FEATS = ['year','month','day','dayofweek','quarter','week','hour','is_weekend'];
+  function applyDefaults(d: any): void {
+    operation = d.operation;
+    scaleMethod = d.scale_method;
+    encodeMethod = d.encode_method;
+    groupbyAggFn = d.group_agg;
+    binCount = d.bins;
+    binMethod = d.bin_method;
+    dateFeats = [...d.date_features];
+    logBase = d.log_base;
+    rollingWindow = d.rolling_window;
+    rollingAgg = d.rolling_agg;
+    lagPeriods = d.lag_periods;
+    outlierMethod = d.outlier_method;
+    outlierThreshold = d.outlier_threshold;
+    pivotAgg = d.pivot_agg;
+  }
 </script>
 
 <div class="transform-panel">
-  {#if !datasetId}
+  {#if !datasetId || !config}
     <div class="empty-state">
       <p>Selecciona un dataset para transformar.</p>
     </div>
@@ -170,11 +175,11 @@
     <p class="panel-desc">Aplica una operacion al dataset activo y guarda el resultado como un nuevo dataset.</p>
 
     <div class="op-grid">
-      {#each OPS as op}
+      {#each config.operations as op}
         <button
           class="op-btn"
-          class:op-btn-active={operation === op.value}
-          on:click={() => (operation = op.value)}
+          class:op-btn-active={operation === op.id}
+          on:click={() => (operation = op.id)}
         >
           {op.label}
         </button>
@@ -189,9 +194,7 @@
         <div class="field">
           <label class="field-label" for="scale-method">Metodo</label>
           <select id="scale-method" class="select" bind:value={scaleMethod}>
-            <option value="minmax">Min-Max (0-1)</option>
-            <option value="standard">Estandar (media=0, sigma=1)</option>
-            <option value="robust">Robusto (usa IQR)</option>
+              {#each config.scale_methods as o}<option value={o.id}>{o.label}</option>{/each}
           </select>
         </div>
         <p class="field-label">Columnas a escalar</p>
@@ -218,8 +221,7 @@
           <div class="field">
             <label class="field-label" for="encode-method">Metodo</label>
             <select id="encode-method" class="select" bind:value={encodeMethod}>
-              <option value="onehot">One-Hot (columnas dummy)</option>
-              <option value="label">Label Encoding (enteros)</option>
+              {#each config.encode_methods as o}<option value={o.id}>{o.label}</option>{/each}
             </select>
           </div>
         </div>
@@ -247,7 +249,7 @@
           <div class="field">
             <label class="field-label" for="groupby-agg-fn">Funcion</label>
             <select id="groupby-agg-fn" class="select" bind:value={groupbyAggFn}>
-              {#each ['sum','mean','count','min','max','std'] as fn}
+              {#each config.group_aggs as fn}
                 <option value={fn}>{fn}</option>
               {/each}
             </select>
@@ -267,8 +269,7 @@
           <div class="field">
             <label class="field-label" for="bin-method">Metodo</label>
             <select id="bin-method" class="select" bind:value={binMethod}>
-              <option value="cut">cut (anchos iguales)</option>
-              <option value="qcut">qcut (frecuencias iguales)</option>
+              {#each config.bin_methods as o}<option value={o.id}>{o.label}</option>{/each}
             </select>
           </div>
           <div class="field">
@@ -288,7 +289,7 @@
         </div>
         <p class="field-label" style="margin-top:12px;">Features a extraer</p>
         <div class="check-grid">
-          {#each DATE_FEATS as feat}
+          {#each config.date_features as feat}
             <label class="check-label">
               <input type="checkbox" checked={dateFeats.includes(feat)}
                 on:change={() => (dateFeats = toggleArr(dateFeats, feat))} />
@@ -303,9 +304,7 @@
         <div class="field">
           <label class="field-label" for="log-base">Base</label>
           <select id="log-base" class="select" bind:value={logBase}>
-            <option value="e">Natural (ln)</option>
-            <option value="10">Log10</option>
-            <option value="2">Log2</option>
+              {#each config.log_bases as o}<option value={o.id}>{o.label}</option>{/each}
           </select>
         </div>
         <p class="field-label">Columnas</p>
@@ -332,7 +331,7 @@
           <div class="field">
             <label class="field-label" for="rolling-agg">Funcion</label>
             <select id="rolling-agg" class="select" bind:value={rollingAgg}>
-              {#each ['mean','sum','std','min','max'] as fn}
+              {#each config.rolling_aggs as fn}
                 <option value={fn}>{fn}</option>
               {/each}
             </select>
@@ -397,8 +396,7 @@
           <div class="field">
             <label class="field-label" for="outlier-method">Metodo</label>
             <select id="outlier-method" class="select" bind:value={outlierMethod}>
-              <option value="iqr">IQR (rango intercuartilico)</option>
-              <option value="zscore">Z-Score</option>
+              {#each config.outlier_methods as o}<option value={o.id}>{o.label}</option>{/each}
             </select>
           </div>
           <div class="field">
@@ -433,7 +431,7 @@
           <div class="field">
             <label class="field-label" for="pivot-agg">Funcion de agregacion</label>
             <select id="pivot-agg" class="select" bind:value={pivotAgg}>
-              {#each ['mean','sum','count','min','max'] as fn}
+              {#each config.pivot_aggs as fn}
                 <option value={fn}>{fn}</option>
               {/each}
             </select>
