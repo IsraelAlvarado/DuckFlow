@@ -31,7 +31,6 @@
   let activeTab = 'eda';
   let sidebarOpen = false;
 
-  // ── Chart state ──────────────────────────────────────────────────────
   let chartLoading = false;
   let chartError   = '';
   let chartOptions: EChartsOption = {};
@@ -53,7 +52,6 @@
     { value: 'radar',     label: 'Radar'         },
   ];
 
-  // ── Export analysis ───────────────────────────────────────────────────
   let showExportPanel   = false;
   let exportFormat: 'py' | 'ipynb' = 'ipynb';
   let exportLoading     = false;
@@ -67,7 +65,20 @@
     { id: 'distributions', label: 'Distribuciones'           },
     { id: 'outliers',      label: 'Outliers (IQR)'           },
     { id: 'normality',     label: 'Test de normalidad'       },
+    { id: 'clean',         label: 'Limpieza'                 },
+    { id: 'transform',     label: 'Transformar'              },
+    { id: 'merge',         label: 'Combinar'                 },
+    { id: 'train',         label: 'Entrenar'                 },
+    { id: 'chart',         label: 'Gráficos'                 },
   ];
+  type ChartSpec = { type: string; category: string; x: string; y: string };
+  let chartHistory: Record<string, ChartSpec[]> = {};
+
+  function rememberChart(id: string, spec: ChartSpec): void {
+    const key = JSON.stringify(spec);
+    const previous = (chartHistory[id] ?? []).filter(c => JSON.stringify(c) !== key);
+    chartHistory = { ...chartHistory, [id]: [...previous, spec] };
+  }
   let selectedSections: string[] = ALL_SECTIONS.map(s => s.id);
 
   function toggleSection(id: string): void {
@@ -87,7 +98,11 @@
       const res = await fetch(`${API}/api/v1/export-analysis/${selectedDatasetId}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ format: exportFormat, sections: selectedSections }),
+        body: JSON.stringify({
+          format: exportFormat,
+          sections: selectedSections,
+          charts: chartHistory[selectedDatasetId] ?? [],
+        }),
       });
       if (!res.ok) { const d = await res.json(); throw new Error(d.detail ?? 'Error al exportar'); }
       const blob = await res.blob();
@@ -137,6 +152,8 @@
   async function buildChart(): Promise<void> {
     if (!selectedDatasetId) return;
     chartLoading = true; chartError = '';
+    const datasetId = selectedDatasetId;
+    const spec: ChartSpec = { type: chartType, category: chartCatCol, x: chartNumCol, y: chartNumCol2 };
     try {
       const res = await fetch(`${API}/api/v1/eda/${selectedDatasetId}`);
       if (!res.ok) throw new Error('Error cargando EDA');
@@ -313,6 +330,7 @@
           }; break;
         }
       }
+      rememberChart(datasetId, spec);
     } catch (e) {
       chartError = String(e);
     } finally {
@@ -334,13 +352,11 @@
   ];
 </script>
 
-<!-- Sidebar overlay (mobile) -->
 {#if sidebarOpen}
   <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
   <div class="sidebar-overlay" on:click={() => (sidebarOpen = false)}></div>
 {/if}
 
-<!-- Export panel overlay -->
 {#if showExportPanel}
   <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
   <div class="export-overlay" on:click={() => (showExportPanel = false)}></div>
@@ -387,10 +403,8 @@
   </div>
 {/if}
 
-<!-- ── Main layout ── -->
 <div class="app-layout">
 
-  <!-- Sidebar -->
   <div class="sidebar-wrapper" class:sidebar-open={sidebarOpen}>
     <DatasetManager
       {datasets}
@@ -401,10 +415,8 @@
     />
   </div>
 
-  <!-- Content -->
   <div class="main-content">
 
-    <!-- Topbar -->
     <div class="topbar">
       <button class="menu-btn" on:click={() => (sidebarOpen = !sidebarOpen)} aria-label="Menu">
         <span></span><span></span><span></span>
@@ -419,449 +431,4 @@
         <div class="topbar-meta">
           <span class="meta-name">{selectedMeta.name}</span>
           <span class="meta-dim">{selectedMeta.total_rows.toLocaleString()} × {selectedMeta.total_features}</span>
-          <button class="analysis-btn" on:click={() => (showExportPanel = !showExportPanel)}>
-            Exportar análisis
-          </button>
-          <button class="export-btn"
-            on:click={() => window.open(`${API}/api/v1/export/${selectedDatasetId}`, '_blank')}>
-            Exportar CSV
-          </button>
-        </div>
-      {/if}
-    </div>
-
-    <!-- Panel area -->
-    <div class="panel-area">
-
-      {#if activeTab === 'eda'}
-        <EdaPanel datasetId={selectedDatasetId} apiBase={API} />
-
-      {:else if activeTab === 'clean'}
-        <CleaningPanel
-          datasetId={selectedDatasetId}
-          datasetMeta={selectedMeta}
-          apiBase={API}
-          on:refresh={refreshDatasets}
-          on:selectDataset={(e) => { selectDataset(e.detail.id); activeTab = 'eda'; }}
-        />
-
-      {:else if activeTab === 'transform'}
-        <TransformPanel
-          datasetId={selectedDatasetId}
-          datasetMeta={selectedMeta}
-          {datasets}
-          apiBase={API}
-          on:refresh={refreshDatasets}
-          on:selectDataset={(e) => { selectDataset(e.detail.id); activeTab = 'eda'; }}
-        />
-
-      {:else if activeTab === 'merge'}
-        <MergePanel
-          {datasets}
-          apiBase={API}
-          on:refresh={refreshDatasets}
-          on:selectDataset={(e) => { selectDataset(e.detail.id); activeTab = 'eda'; }}
-        />
-
-      {:else if activeTab === 'train'}
-        <TrainPanel
-          datasetId={selectedDatasetId}
-          datasetMeta={selectedMeta}
-          apiBase={API}
-          on:refresh={refreshDatasets}
-          on:selectDataset={(e) => { selectDataset(e.detail.id); activeTab = 'eda'; }}
-        />
-
-      {:else if activeTab === 'chart'}
-        <div class="scroll-panel">
-          {#if !selectedDatasetId}
-            <div class="empty-panel">
-              <p>Selecciona un dataset para visualizar gráficas.</p>
-            </div>
-          {:else}
-            <div class="chart-config">
-              <div class="chart-type-row">
-                {#each CHART_TYPES as ct}
-                  <button
-                    class="ct-btn"
-                    class:ct-active={chartType === ct.value}
-                    on:click={() => { chartType = ct.value; chartOptions = {}; chartError = ''; }}
-                  >{ct.label}</button>
-                {/each}
-              </div>
-
-              <div class="col-selectors">
-                {#if needsCat.includes(chartType) && selectedMeta?.categorical_columns?.length}
-                  <div class="field-group">
-                    <label class="field-label" for="chart-cat">Categoría</label>
-                    <select id="chart-cat" class="select" bind:value={chartCatCol}>
-                      {#each selectedMeta.categorical_columns as col}
-                        <option value={col}>{col}</option>
-                      {/each}
-                    </select>
-                  </div>
-                {/if}
-
-                {#if !needsCat.includes(chartType) || needsNum2.includes(chartType) || numOnly.includes(chartType)}
-                  {#if selectedMeta?.numeric_columns?.length}
-                    <div class="field-group">
-                      <label class="field-label" for="chart-num">
-                        {needsNum2.includes(chartType) ? 'Eje X' : 'Métrica'}
-                      </label>
-                      <select id="chart-num" class="select" bind:value={chartNumCol}>
-                        {#each selectedMeta.numeric_columns as col}
-                          <option value={col}>{col}</option>
-                        {/each}
-                      </select>
-                    </div>
-                  {/if}
-                {/if}
-
-                {#if needsNum2.includes(chartType) && selectedMeta?.numeric_columns?.length}
-                  <div class="field-group">
-                    <label class="field-label" for="chart-num2">Eje Y</label>
-                    <select id="chart-num2" class="select" bind:value={chartNumCol2}>
-                      {#each selectedMeta.numeric_columns as col}
-                        <option value={col}>{col}</option>
-                      {/each}
-                    </select>
-                  </div>
-                {/if}
-
-                {#if chartType === 'heatmap' || chartType === 'box' || chartType === 'radar'}
-                  <div class="field-group" style="align-self:flex-end;">
-                    <p class="field-label" style="margin-bottom:4px;">Auto-selección</p>
-                    <span style="font-size:11px;color:#64748b;line-height:1.4;">
-                      Usa todas las columnas numéricas disponibles.
-                    </span>
-                  </div>
-                {/if}
-
-                <button class="btn-generate" on:click={buildChart} disabled={chartLoading}>
-                  {chartLoading ? '...' : 'Generar'}
-                </button>
-              </div>
-            </div>
-
-            {#if chartError}
-              <div class="alert-error">{chartError}</div>
-            {/if}
-
-            {#if chartOptions && Object.keys(chartOptions).length > 0}
-              <div class="chart-container">
-                <Chart options={chartOptions} />
-              </div>
-            {:else if !chartLoading}
-              <div class="chart-placeholder">
-                Elige un tipo de gráfica y pulsa "Generar".
-              </div>
-            {/if}
-          {/if}
-        </div>
-
-      {:else if activeTab === 'kaggle'}
-        <KagglePanel
-          {datasets}
-          apiBase={API}
-          selectedDatasetId={selectedDatasetId}
-          on:refresh={refreshDatasets}
-        />
-
-      {:else if activeTab === 'storage'}
-        <StoragePanel
-          apiBase={API}
-          {datasets}
-          on:refresh={refreshDatasets}
-        />
-      {/if}
-
-    </div>
-  </div>
-</div>
-
-<style>
-  :global(html, body) {
-    margin: 0; padding: 0;
-    width: 100%; height: 100%;
-    overflow: hidden;
-    box-sizing: border-box;
-  }
-  :global(*, *::before, *::after) { box-sizing: border-box; }
-  :global(#app) {
-    width: 100%; height: 100vh;
-    margin: 0; padding: 0;
-    max-width: none;
-    border: none;
-    display: block;
-  }
-
-  .app-layout {
-    display: flex;
-    width: 100vw;
-    height: 100vh;
-    overflow: hidden;
-    font-family: system-ui, -apple-system, sans-serif;
-    background: #f8fafc;
-    color: #334155;
-  }
-
-  .sidebar-wrapper {
-    width: 272px;
-    min-width: 240px;
-    flex-shrink: 0;
-    height: 100vh;
-    z-index: 200;
-    overflow: hidden;
-  }
-
-  .sidebar-overlay { display: none; }
-
-  .main-content {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    height: 100vh;
-    overflow: hidden;
-  }
-
-  .topbar {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    background: white;
-    border-bottom: 1px solid #e2e8f0;
-    padding: 0 12px;
-    height: 48px;
-    flex-shrink: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .topbar::-webkit-scrollbar { display: none; }
-
-  .menu-btn {
-    display: none;
-    flex-direction: column;
-    gap: 4px;
-    background: none;
-    border: none;
-    cursor: pointer;
-    padding: 6px;
-    flex-shrink: 0;
-  }
-  .menu-btn span { display: block; width: 20px; height: 2px; background: #334155; border-radius: 2px; }
-
-  .tab-list { display: flex; gap: 2px; flex-shrink: 0; }
-  .tab-btn {
-    padding: 5px 10px;
-    border: none; border-radius: 6px;
-    font-size: 12.5px; font-weight: 600;
-    cursor: pointer;
-    transition: all 0.15s;
-    background: transparent; color: #64748b;
-    white-space: nowrap;
-  }
-  .tab-btn:hover { background: #f1f5f9; color: #0f172a; }
-  .tab-active { background: #0f172a !important; color: white !important; }
-
-  .topbar-meta {
-    margin-left: auto;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-shrink: 0;
-  }
-  .meta-name {
-    font-size: 12px; font-weight: 600; color: #0f172a;
-    white-space: nowrap; max-width: 140px;
-    overflow: hidden; text-overflow: ellipsis;
-  }
-  .meta-dim { font-size: 11px; color: #64748b; white-space: nowrap; }
-
-  .export-btn {
-    padding: 4px 9px;
-    background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 5px;
-    font-size: 11px; font-weight: 600; cursor: pointer; color: #334155;
-    white-space: nowrap; transition: background 0.15s;
-  }
-  .export-btn:hover { background: #e2e8f0; }
-
-  .analysis-btn {
-    padding: 4px 9px;
-    background: #0f172a; border: none; border-radius: 5px;
-    font-size: 11px; font-weight: 600; cursor: pointer; color: white;
-    white-space: nowrap; transition: opacity 0.15s;
-  }
-  .analysis-btn:hover { opacity: 0.85; }
-
-  .panel-area {
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .scroll-panel {
-    flex: 1;
-    overflow-y: auto;
-    padding: 16px;
-    min-height: 0;
-  }
-
-  .chart-config {
-    background: white;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    padding: 12px 14px;
-    margin-bottom: 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .chart-type-row { display: flex; gap: 6px; flex-wrap: wrap; }
-
-  .ct-btn {
-    padding: 5px 11px;
-    border: 1.5px solid #e2e8f0;
-    border-radius: 6px;
-    font-size: 11.5px; font-weight: 500;
-    cursor: pointer; background: white; color: #64748b;
-    transition: all 0.13s; white-space: nowrap;
-  }
-  .ct-btn:hover { border-color: #94a3b8; color: #0f172a; }
-  .ct-active { border-color: #0f172a; background: #0f172a; color: white; font-weight: 700; }
-
-  .col-selectors { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
-
-  .field-group { display: flex; flex-direction: column; gap: 3px; }
-  .field-label { font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; }
-  .select { padding: 6px 9px; border: 1px solid #e2e8f0; border-radius: 5px; font-size: 12px; color: #334155; background: white; }
-
-  .btn-generate {
-    padding: 7px 18px;
-    background: #0f172a; color: white;
-    border: none; border-radius: 6px;
-    font-size: 12px; font-weight: 700;
-    cursor: pointer; transition: opacity 0.15s;
-    align-self: flex-end;
-  }
-  .btn-generate:disabled { opacity: 0.5; cursor: not-allowed; }
-
-  .chart-container {
-    background: white;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    padding: 16px;
-    height: calc(100vh - 340px);
-    min-height: 300px;
-  }
-
-  .chart-placeholder {
-    display: flex; align-items: center; justify-content: center;
-    height: 200px;
-    background: white; border: 1px dashed #cbd5e1; border-radius: 8px;
-    color: #94a3b8; font-size: 13px;
-  }
-
-  .alert-error {
-    padding: 10px 14px; background: #fee2e2; color: #991b1b;
-    border-radius: 7px; margin-bottom: 14px; font-size: 13px;
-  }
-
-  .empty-panel {
-    display: flex; align-items: center; justify-content: center;
-    height: 300px; color: #94a3b8; font-size: 14px;
-  }
-
-  .export-overlay {
-    position: fixed; inset: 0;
-    background: rgba(0,0,0,0.35); z-index: 500;
-  }
-  .export-panel {
-    position: fixed; top: 50%; left: 50%;
-    transform: translate(-50%, -50%);
-    z-index: 501;
-    background: white; border-radius: 12px;
-    padding: 22px;
-    width: 480px; max-width: calc(100vw - 32px);
-    max-height: 85vh; overflow-y: auto;
-    box-shadow: 0 20px 60px rgba(0,0,0,0.25);
-  }
-  .export-panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-  .export-panel-title  { margin: 0; font-size: 15px; font-weight: 700; color: #0f172a; }
-  .export-close        { background: none; border: none; font-size: 22px; cursor: pointer; color: #94a3b8; line-height: 1; padding: 0 4px; }
-  .export-close:hover  { color: #0f172a; }
-  .export-desc         { margin: 0 0 16px; font-size: 12px; color: #64748b; line-height: 1.5; }
-  .export-label        { margin: 0 0 7px; font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.6px; }
-  .format-row          { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 18px; }
-  .format-btn {
-    display: flex; align-items: center; gap: 8px;
-    padding: 10px; border: 2px solid #e2e8f0; border-radius: 7px;
-    background: white; cursor: pointer; text-align: left; transition: all 0.15s;
-  }
-  .format-btn:hover  { border-color: #94a3b8; }
-  .format-active     { border-color: #0f172a; background: #f8fafc; }
-  .format-icon {
-    width: 30px; height: 30px; border-radius: 5px;
-    background: #0f172a; color: white;
-    font-size: 9px; font-weight: 700; font-family: monospace;
-    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-  }
-  .format-btn span:last-child { display: flex; flex-direction: column; gap: 2px; }
-  .format-btn strong { font-size: 12px; color: #0f172a; }
-  .format-btn small  { font-size: 10px; color: #94a3b8; }
-  .sections-header   { display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px; }
-  .toggle-all-btn    { background: none; border: 1px solid #e2e8f0; border-radius: 4px; padding: 2px 7px; font-size: 11px; color: #64748b; cursor: pointer; }
-  .toggle-all-btn:hover { background: #f1f5f9; }
-  .sections-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 16px; }
-  .section-check {
-    display: flex; align-items: center; gap: 6px;
-    padding: 7px 9px; border: 1px solid #e2e8f0; border-radius: 5px;
-    cursor: pointer; font-size: 11px; color: #475569;
-    transition: all 0.12s; user-select: none;
-  }
-  .section-check:hover   { border-color: #94a3b8; }
-  .section-selected      { border-color: #0f172a; background: #f8fafc; color: #0f172a; font-weight: 600; }
-  .section-check input   { display: none; }
-  .section-num           { font-size: 9px; font-weight: 700; font-family: monospace; color: #94a3b8; flex-shrink: 0; }
-  .section-selected .section-num { color: #0f172a; }
-  .download-btn {
-    width: 100%; padding: 10px;
-    background: #0f172a; color: white; border: none; border-radius: 6px;
-    font-size: 13px; font-weight: 700; cursor: pointer; transition: opacity 0.15s;
-  }
-  .download-btn:disabled     { opacity: 0.4; cursor: not-allowed; }
-  .download-btn:not(:disabled):hover { opacity: 0.88; }
-  .export-error { padding: 8px 10px; background: #fee2e2; color: #991b1b; border-radius: 5px; font-size: 12px; margin-bottom: 10px; }
-  .export-warn  { text-align: center; font-size: 11px; color: #f59e0b; margin: 5px 0 0; }
-
-  @media (max-width: 768px) {
-    .sidebar-wrapper {
-      position: fixed; top: 0; left: 0; height: 100vh;
-      transform: translateX(-100%);
-      transition: transform 0.25s ease;
-      box-shadow: none;
-    }
-    .sidebar-wrapper.sidebar-open {
-      transform: translateX(0);
-      box-shadow: 4px 0 24px rgba(0,0,0,0.3);
-    }
-    .sidebar-overlay {
-      display: block; position: fixed; inset: 0;
-      background: rgba(0,0,0,0.45); z-index: 199;
-    }
-    .menu-btn { display: flex; }
-    .meta-name { display: none; }
-    .tab-btn { padding: 4px 7px; font-size: 11px; }
-    .chart-container { height: 280px; }
-    .sections-grid { grid-template-columns: 1fr; }
-    .format-row { grid-template-columns: 1fr; }
-  }
-
-  @media (max-width: 480px) {
-    .meta-dim { display: none; }
-    .export-btn, .analysis-btn { padding: 3px 6px; font-size: 10px; }
-  }
-</style>
+          <button class="analysis-btn" on:click={() => (showExportPanel 
