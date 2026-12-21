@@ -23,7 +23,16 @@ import numpy as np
 import pandas as pd
 from fastapi import APIRouter, HTTPException
 
-from core.store import dataset_meta, datasets, make_id, register, require_dataset
+from core.store import (
+    add_step,
+    dataset_meta,
+    datasets,
+    load_history,
+    make_id,
+    register,
+    require_dataset,
+    save_history,
+)
 
 router = APIRouter()
 
@@ -35,7 +44,6 @@ async def transform_dataset(dataset_id: str, body: dict):
     op = body.get("operation", "").strip()
 
     try:
-        # ── GroupBy / Aggregate ───────────────────────────────────────
         if op == "groupby":
             group_cols: list = body.get("columns", [])
             agg_config: dict = body.get("agg", {})
@@ -49,7 +57,6 @@ async def transform_dataset(dataset_id: str, body: dict):
             ]
             log.append(f"GroupBy {group_cols}: {len(df)} grupos resultantes.")
 
-        # ── Scaling ───────────────────────────────────────────────────
         elif op == "scale":
             cols = body.get("columns", [])
             method = body.get("method", "minmax")
@@ -70,7 +77,6 @@ async def transform_dataset(dataset_id: str, body: dict):
                     df[c] = (s - s.median()) / iqr if iqr != 0 else 0.0
             log.append(f"Escalado '{method}' aplicado a {valid}.")
 
-        # ── Encoding ──────────────────────────────────────────────────
         elif op == "encode":
             col = body.get("column")
             method = body.get("method", "onehot")
@@ -84,7 +90,6 @@ async def transform_dataset(dataset_id: str, body: dict):
                 df[f"{col}_encoded"] = df[col].astype("category").cat.codes
                 log.append(f"Label encoding en '{col}' → '{col}_encoded'.")
 
-        # ── Binning ───────────────────────────────────────────────────
         elif op == "bin":
             col = body.get("column")
             n_bins = body.get("bins", 5)
@@ -100,7 +105,6 @@ async def transform_dataset(dataset_id: str, body: dict):
             df[new_col] = df[new_col].astype(str)
             log.append(f"Binning ({method}, {n_bins} bins) en '{col}' → '{new_col}'.")
 
-        # ── Date features ─────────────────────────────────────────────
         elif op == "date_features":
             col = body.get("column")
             feats = body.get("features", ["year", "month", "day", "dayofweek"])
@@ -121,7 +125,6 @@ async def transform_dataset(dataset_id: str, body: dict):
                     added.append(f)
             log.append(f"Features de fecha extraídas de '{col}': {added}.")
 
-        # ── Log transform ─────────────────────────────────────────────
         elif op == "log_transform":
             cols = body.get("columns", [])
             base = body.get("base", "e")
@@ -135,7 +138,6 @@ async def transform_dataset(dataset_id: str, body: dict):
                     added.append(c)
             log.append(f"Log transform (base {base}) aplicado a {added}.")
 
-        # ── Rolling window ────────────────────────────────────────────
         elif op == "rolling":
             col = body.get("column")
             window = int(body.get("window", 7))
@@ -146,7 +148,6 @@ async def transform_dataset(dataset_id: str, body: dict):
             df[new_col] = getattr(df[col].rolling(window=window), agg_func)()
             log.append(f"Rolling {agg_func}({window}) sobre '{col}' → '{new_col}'.")
 
-        # ── Lag feature ───────────────────────────────────────────────
         elif op == "lag":
             col = body.get("column")
             periods = int(body.get("periods", 1))
@@ -155,7 +156,6 @@ async def transform_dataset(dataset_id: str, body: dict):
             df[f"{col}_lag{periods}"] = df[col].shift(periods)
             log.append(f"Lag {periods} sobre '{col}' → '{col}_lag{periods}'.")
 
-        # ── Concat ────────────────────────────────────────────────────
         elif op == "concat":
             other_ids: list = body.get("dataset_ids", [])
             axis = int(body.get("axis", 0))
@@ -165,7 +165,6 @@ async def transform_dataset(dataset_id: str, body: dict):
             df = pd.concat(dfs, axis=axis, ignore_index=(axis == 0))
             log.append(f"Concatenados {len(dfs)} datasets (axis={axis}): {len(df)} filas.")
 
-        # ── Remove outliers ───────────────────────────────────────────
         elif op == "remove_outliers":
             col = body.get("column")
             method = body.get("method", "iqr")
@@ -182,7 +181,6 @@ async def transform_dataset(dataset_id: str, body: dict):
                 df = df[z <= threshold]
             log.append(f"Eliminados {before - len(df)} outliers de '{col}' ({method}, umbral {threshold}).")
 
-        # ── Pivot table ───────────────────────────────────────────────
         elif op == "pivot":
             index = body.get("index")
             columns_col = body.get("columns")
@@ -201,12 +199,16 @@ async def transform_dataset(dataset_id: str, body: dict):
         else:
             raise HTTPException(400, f"Operación desconocida: '{op}'.")
 
-        # Save result
         base_name = dataset_meta.get(dataset_id, {}).get("name", "dataset")
         new_name = body.get("save_as") or f"{base_name}_{op}"
         overwrite = bool(body.get("overwrite", False))
         new_id = dataset_id if overwrite else make_id()
+        history = load_history(dataset_id)
+        step = {"type": "transform", "params": body, "log": log}
+        if op == "concat":
+            step["others"] = [load_history(i) for i in body.get("dataset_ids", []) if i in datasets]
         info = register(df, new_name, new_id)
+        save_history(new_id, add_step(history, step))
 
         return {
             "new_dataset_id": new_id,

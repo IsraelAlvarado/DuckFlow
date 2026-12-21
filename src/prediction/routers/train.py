@@ -36,13 +36,19 @@ import numpy as np
 import pandas as pd
 from fastapi import APIRouter, HTTPException
 
-from core.store import dataset_meta, make_id, register, require_dataset
+from core.store import (
+    dataset_meta,
+    load_history,
+    make_id,
+    register,
+    require_dataset,
+    save_history,
+)
 
 warnings.filterwarnings("ignore")
 
 router = APIRouter()
 
-# ── Modelos disponibles ───────────────────────────────────────────────
 
 CLASSIFICATION_MODELS = {
     "logistic_regression": {
@@ -110,12 +116,9 @@ REGRESSION_MODELS = {
     },
 }
 
-# Modelos que admiten TreeExplainer (más rápido y exacto)
 TREE_MODELS = {"random_forest", "gradient_boosting", "decision_tree"}
-# Modelos lineales: LinearExplainer
 LINEAR_MODELS = {"logistic_regression", "linear_regression", "ridge", "lasso"}
 
-# ── Helpers ───────────────────────────────────────────────────────────
 
 def _import_class(path: str):
     module_path, class_name = path.rsplit(".", 1)
@@ -273,8 +276,8 @@ def _prepare_data(df: pd.DataFrame, target: str, task: str,
         y = pd.to_numeric(y_raw, errors="coerce").fillna(y_raw.median()).values
         classes = []
 
-    X_train, X_test, y_train, y_test = train_test_split(
-        X.values, y,
+    X_train, X_test, y_train, y_test, _, test_positions = train_test_split(
+        X.values, y, np.arange(len(df)),
         test_size=test_size,
         random_state=random_state,
         stratify=y if task == "classification" and len(np.unique(y)) <= 20 else None,
@@ -286,10 +289,9 @@ def _prepare_data(df: pd.DataFrame, target: str, task: str,
         X_train = scaler.fit_transform(X_train)
         X_test  = scaler.transform(X_test)
 
-    return X_train, X_test, y_train, y_test, feature_names, le, classes, scaler, X.values
+    return X_train, X_test, y_train, y_test, feature_names, le, classes, scaler, df.iloc[test_positions]
 
 
-# ── SHAP helpers ──────────────────────────────────────────────────────
 
 def _get_shap_explainer(model, model_id: str, X_background, task: str):
     """
@@ -311,7 +313,6 @@ def _get_shap_explainer(model, model_id: str, X_background, task: str):
         explainer = shap.LinearExplainer(model, bg)
         explainer_type = "linear"
     else:
-        # KernelExplainer: lento pero universal
         bg_sample = shap.sample(X_background, min(50, len(X_background)))
         if task == "classification" and hasattr(model, "predict_proba"):
             explainer = shap.KernelExplainer(model.predict_proba, bg_sample)
@@ -330,18 +331,13 @@ def _compute_shap_values(explainer, X_explain, task: str, explainer_type: str):
     """
     raw = explainer.shap_values(X_explain)
 
-    # TreeExplainer en clasificación puede devolver lista de arrays por clase
     if isinstance(raw, list):
         if len(raw) == 2:
-            # clasificación binaria: tomar clase positiva
             shap_matrix = raw[1]
         else:
-            # multiclase: promediar valor absoluto de todas las clases
             shap_matrix = np.mean([np.abs(r) for r in raw], axis=0)
     else:
-        # regresión o kernel con output escalar
         if raw.ndim == 3:
-            # (n_samples, n_features, n_classes) → clase positiva o promedio
             if raw.shape[2] == 2:
                 shap_matrix = raw[:, :, 1]
             else:
@@ -367,7 +363,6 @@ def _build_beeswarm_data(shap_matrix: np.ndarray, X_explain: np.ndarray,
         feature_vals = X_explain[:, idx].tolist()
         shap_vals    = shap_matrix[:, idx].tolist()
 
-        # Normalizar feature_vals a [0,1] para colorear por valor de feature
         fv_arr = np.array(feature_vals)
         fv_min, fv_max = fv_arr.min(), fv_arr.max()
         if fv_max > fv_min:
@@ -375,7 +370,6 @@ def _build_beeswarm_data(shap_matrix: np.ndarray, X_explain: np.ndarray,
         else:
             fv_norm = [0.5] * len(fv_arr)
 
-        # Submuestrear si hay demasiados puntos para el frontend
         n = len(shap_vals)
         if n > 200:
             idx_sample = np.random.choice(n, 200, replace=False)
@@ -403,13 +397,12 @@ def _build_waterfall_data(shap_matrix: np.ndarray, base_value: float,
     """
     shap_row = shap_matrix[sample_idx]
 
-    # Ordenar por |shap| descendente, mostrar top N
     order = np.argsort(np.abs(shap_row))[::-1][:max_features]
     others_sum = float(np.sum(shap_row) - np.sum(shap_row[order]))
 
     bars = []
     cumulative = base_value
-    for idx in order[::-1]:   # de menor a mayor impacto para apilar de abajo arriba
+    for idx in order[::-1]:
         v = float(shap_row[idx])
         bars.append({
             "feature": feature_names[idx],
@@ -433,7 +426,7 @@ def _build_waterfall_data(shap_matrix: np.ndarray, base_value: float,
     return {
         "base_value":       round(base_value, 5),
         "final_value":      round(cumulative, 5),
-        "bars":             list(reversed(bars)),  # mayor impacto arriba
+        "bars":             list(reversed(bars)),
         "sample_index":     sample_idx,
     }
 
@@ -452,7 +445,6 @@ def _build_dependence_data(shap_matrix: np.ndarray, X_explain: np.ndarray,
         fv   = X_explain[:, idx]
         sv   = shap_matrix[:, idx]
 
-        # Submuestrear
         n = len(fv)
         if n > 300:
             sel = np.random.choice(n, 300, replace=False)
@@ -467,7 +459,6 @@ def _build_dependence_data(shap_matrix: np.ndarray, X_explain: np.ndarray,
     return result
 
 
-# ── Endpoints ─────────────────────────────────────────────────────────
 
 @router.get("/train/models")
 async def list_models():
@@ -509,7 +500,7 @@ async def train_models(dataset_id: str, body: dict):
     if target not in df.columns:
         raise HTTPException(400, f"Columna objetivo '{target}' no encontrada.")
 
-    X_train, X_test, y_train, y_test, feature_names, le, classes, scaler, _ = _prepare_data(
+    X_train, X_test, y_train, y_test, feature_names, le, classes, scaler, test_rows = _prepare_data(
         df, target, task, test_size, random_state, scale,
         sample_size=int(sample_size) if sample_size else None,
     )
@@ -536,7 +527,6 @@ async def train_models(dataset_id: str, body: dict):
                 task, feature_names, cv_folds, cfg["label"],
             )
             results[model_id] = metrics
-            # Guardar modelo entrenado para SHAP posterior
             results[model_id]["_model_object"] = fitted_model
             results[model_id]["_model_id_key"] = model_id
             score = metrics.get(primary_metric) or -np.inf
@@ -550,18 +540,15 @@ async def train_models(dataset_id: str, body: dict):
 
     predictions_dataset_id = None
     if save_as and best_model is not None:
-        pred_df = df.dropna(subset=[target]).copy()
-        if len(pred_df) > (sample_size or len(pred_df)):
-            pred_df = pred_df.sample(n=int(sample_size), random_state=random_state)
+        pred_df = test_rows.copy()
         if task == "classification" and le is not None:
             pred_df["prediction"] = le.inverse_transform(best_y_pred)
         else:
             pred_df["prediction"] = best_y_pred
         predictions_dataset_id = register(pred_df, save_as)["id"]
 
-    # Guardar estado de entrenamiento en dataset_meta para acceso SHAP posterior
     _training_cache[dataset_id] = {
-        "models":        {k: v for k, v in results.items() if "_model_object" in v},
+        "models":        {k: dict(v) for k, v in results.items() if "_model_object" in v},
         "feature_names": feature_names,
         "task":          task,
         "target":        target,
@@ -575,7 +562,6 @@ async def train_models(dataset_id: str, body: dict):
         "classes":       classes,
     }
 
-    # Limpiar objetos internos de la respuesta JSON
     for k in results:
         results[k].pop("_model_object", None)
         results[k].pop("_model_id_key", None)
@@ -585,6 +571,21 @@ async def train_models(dataset_id: str, body: dict):
         key=lambda x: x[1].get(primary_metric) or -np.inf,
         reverse=True,
     )
+
+    _save_training(dataset_id, {
+        "target":         target,
+        "task":           task,
+        "models":         [mid for mid, _ in ranked],
+        "test_size":      test_size,
+        "sample_size":    int(sample_size) if sample_size else None,
+        "random_state":   random_state,
+        "scale_features": scale,
+        "cv_folds":       cv_folds,
+        "results": [
+            {k: v for k, v in m.items() if k not in ("feature_importances", "confusion_matrix")}
+            for _, m in ranked
+        ],
+    })
 
     return {
         "task":                   task,
@@ -606,7 +607,15 @@ async def train_models(dataset_id: str, body: dict):
     }
 
 
-# Cache en memoria para estado de entrenamiento (modelos ajustados + datos de test)
+def _save_training(dataset_id: str, training: dict) -> None:
+    history = load_history(dataset_id)
+    key = (training["target"], training["task"])
+    history["trainings"] = [
+        t for t in history["trainings"] if (t["target"], t["task"]) != key
+    ] + [training]
+    save_history(dataset_id, history)
+
+
 _training_cache: Dict[str, Any] = {}
 
 
@@ -641,17 +650,14 @@ async def compute_shap(dataset_id: str, body: dict):
     if target not in df.columns:
         raise HTTPException(400, f"Columna objetivo '{target}' no encontrada.")
 
-    # ── Obtener modelo entrenado (del cache o reentrenar) ─────────────
     cached = _training_cache.get(dataset_id)
     model_registry = CLASSIFICATION_MODELS if task == "classification" else REGRESSION_MODELS
 
     if cached and cached.get("task") == task and cached.get("target") == target:
-        # Usar modelo del cache
         models_in_cache = cached["models"]
         if model_id_req and model_id_req in models_in_cache:
             chosen_id = model_id_req
         else:
-            # Elegir el mejor disponible (el primero del cache = mejor)
             chosen_id = next(iter(models_in_cache), None)
 
         if chosen_id and chosen_id in models_in_cache:
@@ -661,10 +667,9 @@ async def compute_shap(dataset_id: str, body: dict):
             scaler       = cached.get("scaler")
             le           = cached.get("le")
         else:
-            cached = None  # forzar reentrenamiento
+            cached = None
 
     if not cached:
-        # Reentrenar con el modelo solicitado
         chosen_id = model_id_req or ("random_forest" if "random_forest" in model_registry else next(iter(model_registry)))
         if chosen_id not in model_registry:
             raise HTTPException(400, f"Modelo '{chosen_id}' no reconocido.")
@@ -683,21 +688,18 @@ async def compute_shap(dataset_id: str, body: dict):
         model      = ModelClass(**dict(cfg["params"]))
         model.fit(X_train, y_train)
 
-    # ── Muestra para SHAP ─────────────────────────────────────────────
     n_available = len(X_test_raw)
     n_explain   = min(sample_size, n_available)
     np.random.seed(random_state)
     explain_idx = np.random.choice(n_available, n_explain, replace=False)
     X_explain   = X_test_raw[explain_idx]
 
-    # ── Construir explainer y calcular SHAP ───────────────────────────
     try:
         explainer, explainer_type = _get_shap_explainer(model, chosen_id, X_test_raw, task)
         shap_matrix = _compute_shap_values(explainer, X_explain, task, explainer_type)
     except Exception as exc:
         raise HTTPException(500, f"Error calculando SHAP: {exc}")
 
-    # Base value (expected value del modelo)
     try:
         ev = explainer.expected_value
         if isinstance(ev, (list, np.ndarray)):
@@ -707,15 +709,12 @@ async def compute_shap(dataset_id: str, body: dict):
     except Exception:
         base_value = 0.0
 
-    # Clamp sample_idx al rango disponible
     sample_idx = min(sample_idx, n_explain - 1)
 
-    # ── Construir datos para los tres gráficos ────────────────────────
     beeswarm   = _build_beeswarm_data(shap_matrix, X_explain, feature_names, max_features)
     waterfall  = _build_waterfall_data(shap_matrix, base_value, feature_names, max_features, sample_idx)
     dependence = _build_dependence_data(shap_matrix, X_explain, feature_names, max_features)
 
-    # ── Ranking global de importancia por |SHAP| medio ────────────────
     mean_abs_all = np.mean(np.abs(shap_matrix), axis=0)
     global_importance = sorted(
         [
@@ -731,6 +730,17 @@ async def compute_shap(dataset_id: str, body: dict):
     )[:max_features]
 
     model_label = model_registry.get(chosen_id, {}).get("label", chosen_id)
+
+    history = load_history(dataset_id)
+    for training in history["trainings"]:
+        if (training["target"], training["task"]) == (target, task):
+            training["shap"] = {
+                "model_id": chosen_id,
+                "sample_size": n_explain,
+                "max_features": max_features,
+                "importance": global_importance,
+            }
+    save_history(dataset_id, history)
 
     return {
         "dataset_id":     dataset_id,

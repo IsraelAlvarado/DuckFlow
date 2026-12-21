@@ -19,7 +19,7 @@ from typing import Any, Dict
 
 from fastapi import APIRouter, HTTPException
 
-from core.store import register, require_dataset
+from core.store import add_step, load_history, register, require_dataset, save_history
 
 router = APIRouter()
 
@@ -48,6 +48,9 @@ async def merge_datasets(body: dict):
 
     new_name = body.get("save_as") or "merged"
     info = register(df_merged, new_name)
+    log = [f"Merge {kwargs['how']}: {len(df_left)} x {len(df_right)} -> {len(df_merged)} filas."]
+    step = {"type": "merge", "params": kwargs, "other": load_history(right_id), "log": log}
+    save_history(info["id"], add_step(load_history(left_id), step))
 
     return {
         "new_dataset_id": info["id"],

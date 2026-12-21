@@ -37,7 +37,24 @@ def _parquet_path(dataset_id: str) -> Path:
 def make_id() -> str:
     return str(uuid.uuid4())[:8]
 
-# ── DuckDB backend ─────────────────────────────────────────────────────
+def _history_path(dataset_id: str) -> Path:
+    return DATA_DIR / f"{dataset_id}.history.json"
+
+def load_history(dataset_id: str) -> dict:
+    path = _history_path(dataset_id)
+    if path.exists():
+        return _json.loads(path.read_text(encoding="utf-8"))
+    name = dataset_meta.get(dataset_id, {}).get("name", dataset_id)
+    return {"source": name, "steps": [], "trainings": []}
+
+def save_history(dataset_id: str, history: dict) -> None:
+    _history_path(dataset_id).write_text(
+        _json.dumps(history, ensure_ascii=False, default=str), encoding="utf-8"
+    )
+
+def add_step(history: dict, step: dict) -> dict:
+    return {**history, "steps": history["steps"] + [step], "trainings": []}
+
 
 _con_duckdb: Optional["duckdb.DuckDBPyConnection"] = None
 
@@ -91,7 +108,6 @@ def _row_to_meta_duckdb(row) -> dict:
         "created_at":                str(created_at),
     }
 
-# ── Supabase / PostgreSQL backend ──────────────────────────────────────
 
 _con_pg = None
 
@@ -142,7 +158,6 @@ def _row_to_meta_pg(row) -> dict:
         "created_at":                str(created_at),
     }
 
-# ── Unified helpers ────────────────────────────────────────────────────
 
 def _get_con():
     if USE_SUPABASE:
@@ -169,7 +184,6 @@ def _fetchall(sql: str, params: Optional[list] = None) -> list:
     else:
         return con.execute(sql, params or []).fetchall()
 
-# ── Public API ─────────────────────────────────────────────────────────
 
 def register(df: pd.DataFrame, name: str,
              dataset_id: Optional[str] = None) -> dict:
@@ -282,6 +296,7 @@ def delete_dataset(dataset_id: str) -> None:
     ppath = _parquet_path(dataset_id)
     if ppath.exists():
         ppath.unlink()
+    _history_path(dataset_id).unlink(missing_ok=True)
     datasets.pop(dataset_id, None)
     dataset_meta.pop(dataset_id, None)
 

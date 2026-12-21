@@ -21,7 +21,15 @@ from typing import Any, List
 
 from fastapi import APIRouter, HTTPException
 
-from core.store import dataset_meta, make_id, register, require_dataset
+from core.store import (
+    add_step,
+    dataset_meta,
+    load_history,
+    make_id,
+    register,
+    require_dataset,
+    save_history,
+)
 
 router = APIRouter()
 
@@ -32,13 +40,11 @@ async def clean_dataset(dataset_id: str, body: dict):
     log: List[str] = []
 
     try:
-        # Drop duplicates
         if body.get("drop_duplicates"):
             before = len(df)
             df = df.drop_duplicates()
             log.append(f"Eliminados {before - len(df)} duplicados.")
 
-        # Drop nulls
         if dn := body.get("drop_nulls"):
             before = len(df)
             if dn == "all" or (isinstance(dn, dict) and dn.get("columns") == "all"):
@@ -47,7 +53,6 @@ async def clean_dataset(dataset_id: str, body: dict):
                 df = df.dropna(subset=dn["columns"])
             log.append(f"Eliminadas {before - len(df)} filas con valores nulos.")
 
-        # Fill nulls
         fills = body.get("fill_nulls", [])
         if isinstance(fills, dict):
             fills = [fills]
@@ -69,17 +74,14 @@ async def clean_dataset(dataset_id: str, body: dict):
                     df[col] = df[col].fillna(fill.get("value", ""))
                 log.append(f"Nulos en '{col}' rellenados con método '{method}'.")
 
-        # Drop columns
         if cols := body.get("drop_columns"):
             df = df.drop(columns=[c for c in cols if c in df.columns], errors="ignore")
             log.append(f"Columnas eliminadas: {cols}")
 
-        # Rename columns
         if renames := body.get("rename_columns"):
             df = df.rename(columns=renames)
             log.append(f"Columnas renombradas: {renames}")
 
-        # Filter rows
         if fc := body.get("filter_rows"):
             col, op, val = fc.get("column"), fc.get("operator"), fc.get("value")
             if col and col in df.columns:
@@ -97,7 +99,6 @@ async def clean_dataset(dataset_id: str, body: dict):
                     df = df[ops_map[op](df[col], val)]
                 log.append(f"Filtro '{col} {op} {val}': {before - len(df)} filas eliminadas.")
 
-        # Convert dtypes
         convs = body.get("convert_dtype", [])
         if isinstance(convs, dict):
             convs = [convs]
@@ -118,7 +119,9 @@ async def clean_dataset(dataset_id: str, body: dict):
         base_name = dataset_meta.get(dataset_id, {}).get("name", "dataset")
         new_name = body.get("save_as") or f"{base_name}_limpio"
         new_id = dataset_id if body.get("overwrite") else make_id()
+        history = load_history(dataset_id)
         info = register(df, new_name, new_id)
+        save_history(new_id, add_step(history, {"type": "clean", "params": body, "log": log}))
 
         return {
             "new_dataset_id": new_id,

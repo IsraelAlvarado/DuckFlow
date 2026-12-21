@@ -14,7 +14,9 @@ Body:
   format   : "py" | "ipynb"
   sections : lista de secciones a incluir (todas por defecto)
              ["overview", "missing", "numeric", "categorical",
-              "correlation", "distributions", "outliers", "normality"]
+              "correlation", "distributions", "outliers", "normality",
+              "clean", "transform", "merge", "train", "chart"]
+  charts   : lista de gráficos generados [{type, category, x, y}]
 """
 from __future__ import annotations
 
@@ -28,7 +30,8 @@ import pandas as pd
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
-from core.store import dataset_meta, require_dataset
+from core.pipeline_code import PIPELINE_SECTIONS, pipeline_blocks, prep_block
+from core.store import dataset_meta, load_history, require_dataset
 
 router = APIRouter()
 
@@ -41,9 +44,9 @@ ALL_SECTIONS = [
     "distributions",
     "outliers",
     "normality",
+    *PIPELINE_SECTIONS,
 ]
 
-# ── Utilidades seguras ────────────────────────────────────────────────
 
 def _sf(v) -> Optional[float]:
     """Safe float: devuelve None si NaN o Inf."""
@@ -59,7 +62,6 @@ def _fmt(v) -> str:
     return str(r) if r is not None else "N/A"
 
 
-# ── Cálculo de resultados reales ──────────────────────────────────────
 
 def _calc_overview(df: pd.DataFrame, name: str) -> Dict[str, Any]:
     return {
@@ -177,7 +179,6 @@ def _calc_normality(df: pd.DataFrame) -> List[Dict]:
     return rows
 
 
-# ── Generadores de código (con resultados embebidos) ──────────────────
 
 def _lines_overview(ov: Dict) -> List[str]:
     dtype_lines = "\n".join(f"#   {c:<30} {t}" for c, t in ov["dtypes"].items())
@@ -197,18 +198,7 @@ def _lines_overview(ov: Dict) -> List[str]:
         dtype_lines,
         "# =============================================================",
         "",
-        "import pandas as pd",
-        "import numpy as np",
-        "import matplotlib.pyplot as plt",
-        "import matplotlib",
-        "matplotlib.rcParams['figure.dpi'] = 110",
-        "matplotlib.rcParams['axes.spines.top'] = False",
-        "matplotlib.rcParams['axes.spines.right'] = False",
-        "",
-        "# ── 1. CARGA Y RESUMEN GENERAL ────────────────────────────────",
-        "# Ajusta la ruta al archivo según tu entorno:",
-        f"# df = pd.read_csv('{ov['name']}')",
-        "",
+        "# ── 1. RESUMEN GENERAL ────────────────────────────────────────",
         f"print('Filas:    ', {ov['rows']})",
         f"print('Columnas: ', {ov['cols']})",
         f"print('Duplicados:', {ov['duplicates']})",
@@ -321,7 +311,6 @@ def _lines_correlation(corr: Optional[Dict]) -> List[str]:
         return ["# ── 5. CORRELACIÓN — se necesitan ≥2 columnas numéricas\n"]
 
     num_cols = corr["columns"]
-    # Mostrar top correlaciones como comentario
     pairs = []
     m = corr["matrix"]
     for i in range(len(num_cols)):
@@ -367,7 +356,6 @@ def _lines_distributions(df: pd.DataFrame) -> List[str]:
     num_cols = df.select_dtypes(include="number").columns.tolist()[:8]
     if not num_cols:
         return ["# ── 6. DISTRIBUCIONES — sin columnas numéricas\n"]
-    # Estadísticas de forma reales
     dist_summary = "\n".join(
         f"#   {c:<25} sesgo={_fmt(df[c].skew()):>8}  kurt={_fmt(df[c].kurtosis()):>8}"
         for c in num_cols
@@ -475,9 +463,9 @@ def _lines_normality(norm_data: List[Dict]) -> List[str]:
     ]
 
 
-# ── Ensamblado ────────────────────────────────────────────────────────
 
-def _build_py_script(df: pd.DataFrame, name: str, sections: List[str]) -> str:
+def _build_py_script(df: pd.DataFrame, name: str, sections: List[str],
+                     history: dict, pipeline: Dict[str, dict]) -> str:
     """Genera el script .py con resultados reales embebidos como comentarios."""
     ov       = _calc_overview(df, name)
     missing  = _calc_missing(df)
@@ -496,9 +484,10 @@ def _build_py_script(df: pd.DataFrame, name: str, sections: List[str]) -> str:
         "distributions": lambda: _lines_distributions(df),
         "outliers":      lambda: _lines_outliers(outl),
         "normality":     lambda: _lines_normality(norm),
+        **{sec: (lambda b=block: b["code"]) for sec, block in pipeline.items()},
     }
 
-    all_lines: List[str] = []
+    all_lines: List[str] = prep_block(history)
     for sec in ALL_SECTIONS:
         if sec in sections:
             all_lines.extend(section_map[sec]())
@@ -506,7 +495,18 @@ def _build_py_script(df: pd.DataFrame, name: str, sections: List[str]) -> str:
     return "\n".join(all_lines)
 
 
-def _build_ipynb(df: pd.DataFrame, name: str, sections: List[str]) -> dict:
+def _code_cell(lines: List[str]) -> dict:
+    return {
+        "cell_type": "code",
+        "execution_count": None,
+        "metadata": {},
+        "outputs": [],
+        "source": "\n".join(l for l in lines if not l.startswith("# ──")).splitlines(keepends=True),
+    }
+
+
+def _build_ipynb(df: pd.DataFrame, name: str, sections: List[str],
+                 history: dict, pipeline: Dict[str, dict]) -> dict:
     """Genera un notebook nbformat 4 con celdas Markdown de resultados + celdas de código."""
     ov       = _calc_overview(df, name)
     missing  = _calc_missing(df)
@@ -525,9 +525,9 @@ def _build_ipynb(df: pd.DataFrame, name: str, sections: List[str]) -> dict:
         "distributions": lambda: _lines_distributions(df),
         "outliers":      lambda: _lines_outliers(outl),
         "normality":     lambda: _lines_normality(norm),
+        **{sec: (lambda b=block: b["code"]) for sec, block in pipeline.items()},
     }
 
-    # Resultados en Markdown para cada sección
     section_results_md: Dict[str, List[str]] = {
         "overview": [
             f"### Resumen general\n",
@@ -587,7 +587,10 @@ def _build_ipynb(df: pd.DataFrame, name: str, sections: List[str]) -> dict:
         ),
     }
 
+    section_results_md.update({sec: block["md"] for sec, block in pipeline.items()})
+
     section_titles = {
+        **{sec: block["title"] for sec, block in pipeline.items()},
         "overview":      "Resumen General",
         "missing":       "Valores Faltantes",
         "numeric":       "Estadísticas Numéricas",
@@ -600,7 +603,6 @@ def _build_ipynb(df: pd.DataFrame, name: str, sections: List[str]) -> dict:
 
     cells = []
 
-    # Celda de título
     cells.append({
         "cell_type": "markdown",
         "metadata": {},
@@ -614,31 +616,19 @@ def _build_ipynb(df: pd.DataFrame, name: str, sections: List[str]) -> dict:
             "y el **código reproducible** para regenerarlos con los datos originales.\n",
         ],
     })
+    cells.append(_code_cell(prep_block(history)))
 
     for sec in ALL_SECTIONS:
         if sec not in sections:
             continue
 
-        # Celda Markdown con resultados reales
         cells.append({
             "cell_type": "markdown",
             "metadata": {},
             "source": [f"## {section_titles[sec]}\n\n"] + section_results_md.get(sec, []),
         })
 
-        # Celda de código reproducible
-        lines = section_code_map[sec]()
-        # Filtrar las líneas de comentario de "resultado real" para no duplicar
-        code_lines = [l for l in lines if not l.startswith("# ──")]
-        source = [l + "\n" for l in code_lines[:-1]] + ([code_lines[-1]] if code_lines else [])
-
-        cells.append({
-            "cell_type": "code",
-            "execution_count": None,
-            "metadata": {},
-            "outputs": [],
-            "source": source,
-        })
+        cells.append(_code_cell(section_code_map[sec]()))
 
     return {
         "nbformat": 4,
@@ -665,7 +655,6 @@ def _build_corr_md(corr: Dict) -> List[str]:
     return lines
 
 
-# ── Endpoint ───────────────────────────────────────────────────────────
 
 @router.post("/export-analysis/{dataset_id}")
 async def export_analysis(dataset_id: str, body: dict):
@@ -686,13 +675,16 @@ async def export_analysis(dataset_id: str, body: dict):
     name = dataset_meta.get(dataset_id, {}).get("name", dataset_id)
     safe = name.replace(".csv", "").replace(" ", "_")
 
+    history  = load_history(dataset_id)
+    pipeline = pipeline_blocks(df, dataset_id, history, sections, body.get("charts", []))
+
     if fmt == "py":
-        content  = _build_py_script(df, name, sections)
+        content  = _build_py_script(df, name, sections, history, pipeline)
         buf      = io.BytesIO(content.encode("utf-8"))
         filename = f"analisis_{safe}.py"
         media    = "text/x-python"
     else:
-        nb       = _build_ipynb(df, name, sections)
+        nb       = _build_ipynb(df, name, sections, history, pipeline)
         content  = json.dumps(nb, ensure_ascii=False, indent=1)
         buf      = io.BytesIO(content.encode("utf-8"))
         filename = f"analisis_{safe}.ipynb"
