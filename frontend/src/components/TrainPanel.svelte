@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { createEventDispatcher, onDestroy } from 'svelte';
+  import { createEventDispatcher, onDestroy, onMount } from 'svelte';
+  import OptimizeSettings from './OptimizeSettings.svelte';
   import './styles/TrainPanel.css';
   import * as echarts from 'echarts';
 
@@ -120,30 +121,33 @@
   let waterfallChart: echarts.ECharts | null = null;
   let dependenceChart: echarts.ECharts | null = null;
 
-  const CLASSIFICATION_MODELS: Record<string, string> = {
-    logistic_regression: 'Regresion Logistica',
-    random_forest:       'Random Forest',
-    gradient_boosting:   'Gradient Boosting',
-    decision_tree:       'Arbol de Decision',
-    knn:                 'K-Nearest Neighbors',
-    svm:                 'SVM',
-  };
+  type ModelConfig = { label: string; search?: Record<string, unknown[]> };
+  let catalog: {
+    classification: Record<string, ModelConfig>;
+    regression: Record<string, ModelConfig>;
+    scoring: Record<string, string[]>;
+    max_iterations: number;
+  } | null = null;
+  let optimize: object | null = null;
 
-  const REGRESSION_MODELS: Record<string, string> = {
-    linear_regression: 'Regresion Lineal',
-    ridge:             'Ridge',
-    lasso:             'Lasso',
-    random_forest:     'Random Forest',
-    gradient_boosting: 'Gradient Boosting',
-    decision_tree:     'Arbol de Decision',
-  };
+  onMount(async () => {
+    try {
+      const res = await fetch(`${apiBase}/api/v1/train/models`);
+      if (!res.ok) throw new Error('No se pudo cargar el catalogo de modelos');
+      catalog = await res.json();
+    } catch (e) { error = String(e); }
+  });
 
   $: cols     = datasetMeta?.columns ?? [];
-  $: modelMap = task === 'classification' ? CLASSIFICATION_MODELS : REGRESSION_MODELS;
+  $: taskModels = catalog?.[task as 'classification' | 'regression'] ?? {};
+  $: modelMap = Object.fromEntries(Object.entries(taskModels).map(([id, m]) => [id, m.label]));
 
   $: if (!target && cols.length) target = cols[cols.length - 1];
-  $: if (selectedModels.length === 0 && Object.keys(modelMap).length)
-       selectedModels = Object.keys(modelMap);
+  $: resetModels(modelMap);
+
+  function resetModels(map: Record<string, string>): void {
+    selectedModels = Object.keys(map);
+  }
 
   $: effectiveSample = (() => {
     const total = datasetMeta?.total_rows ?? 0;
@@ -191,6 +195,7 @@
           scale_features: scaleFeats,
           models:         selectedModels.length > 0 ? selectedModels : null,
           save_as:        saveAs || undefined,
+          optimize:       optimize ?? undefined,
         }),
       });
       if (!res.ok) { const d = await res.json(); throw new Error(d.detail); }
@@ -620,6 +625,14 @@
           </div>
         </div>
 
+        <OptimizeSettings
+          models={taskModels}
+          selected={selectedModels}
+          scoringOptions={catalog?.scoring[task] ?? []}
+          maxIterations={catalog?.max_iterations}
+          bind:value={optimize}
+        />
+
         <div class="card">
           <p class="card-title">Hiperparametros generales</p>
           <div class="grid-3">
@@ -686,6 +699,28 @@
     <!-- ══════════════ TAB RESULTADOS ══════════════ -->
     {:else if activeTab === 'results' && result}
       <div class="scroll-area">
+        {#if result.ranking.some(row => row.scoring)}
+          <div class="card opt-table">
+            <p class="card-title">Optimizacion de hiperparametros</p>
+            <table>
+              <thead>
+                <tr><th>Modelo</th><th>Metrica</th><th>Base (CV)</th><th>Optimizado (CV)</th><th>Parametros</th></tr>
+              </thead>
+              <tbody>
+                {#each result.ranking.filter(row => row.scoring) as row}
+                  <tr>
+                    <td>{row.label}</td>
+                    <td>{row.scoring}</td>
+                    <td>{fmt(row.base_score)}</td>
+                    <td>{fmt(row.search_score)}</td>
+                    <td>{Object.entries(row.best_params).map(([k, val]) => `${k}=${val}`).join(', ') || 'Valores base'}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {/if}
+
         <div class="kpi-row">
           {#each [
             { l: 'Filas usadas',  v: (result.n_samples_total ?? 0).toLocaleString() },

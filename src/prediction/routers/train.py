@@ -29,11 +29,14 @@ body keys (shap):
 """
 from __future__ import annotations
 
+import os
 import warnings
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
+import yaml
 from fastapi import APIRouter, HTTPException
 
 from core.store import (
@@ -50,74 +53,28 @@ warnings.filterwarnings("ignore")
 router = APIRouter()
 
 
-CLASSIFICATION_MODELS = {
-    "logistic_regression": {
-        "label": "Regresion Logistica",
-        "class": "sklearn.linear_model.LogisticRegression",
-        "params": {"max_iter": 1000, "random_state": 42},
-    },
-    "random_forest": {
-        "label": "Random Forest",
-        "class": "sklearn.ensemble.RandomForestClassifier",
-        "params": {"n_estimators": 100, "random_state": 42, "n_jobs": -1},
-    },
-    "gradient_boosting": {
-        "label": "Gradient Boosting",
-        "class": "sklearn.ensemble.GradientBoostingClassifier",
-        "params": {"n_estimators": 100, "random_state": 42},
-    },
-    "decision_tree": {
-        "label": "Arbol de Decision",
-        "class": "sklearn.tree.DecisionTreeClassifier",
-        "params": {"random_state": 42},
-    },
-    "knn": {
-        "label": "K-Nearest Neighbors",
-        "class": "sklearn.neighbors.KNeighborsClassifier",
-        "params": {"n_neighbors": 5},
-    },
-    "svm": {
-        "label": "SVM",
-        "class": "sklearn.svm.SVC",
-        "params": {"probability": True, "random_state": 42},
-    },
-}
+_CONFIG = yaml.safe_load(
+    Path(os.getenv("MODELS_CONFIG") or Path(__file__).parent.parent / "core" / "models.yaml")
+    .read_text(encoding="utf-8")
+)
 
-REGRESSION_MODELS = {
-    "linear_regression": {
-        "label": "Regresion Lineal",
-        "class": "sklearn.linear_model.LinearRegression",
-        "params": {},
-    },
-    "ridge": {
-        "label": "Ridge",
-        "class": "sklearn.linear_model.Ridge",
-        "params": {"random_state": 42},
-    },
-    "lasso": {
-        "label": "Lasso",
-        "class": "sklearn.linear_model.Lasso",
-        "params": {"max_iter": 5000, "random_state": 42},
-    },
-    "random_forest": {
-        "label": "Random Forest",
-        "class": "sklearn.ensemble.RandomForestRegressor",
-        "params": {"n_estimators": 100, "random_state": 42, "n_jobs": -1},
-    },
-    "gradient_boosting": {
-        "label": "Gradient Boosting",
-        "class": "sklearn.ensemble.GradientBoostingRegressor",
-        "params": {"n_estimators": 100, "random_state": 42},
-    },
-    "decision_tree": {
-        "label": "Arbol de Decision",
-        "class": "sklearn.tree.DecisionTreeRegressor",
-        "params": {"random_state": 42},
-    },
-}
+CLASSIFICATION_MODELS = _CONFIG["classification"]
+REGRESSION_MODELS = _CONFIG["regression"]
+SCORING = _CONFIG["scoring"]
+MAX_ITERATIONS = int(os.getenv("OPTIMIZE_MAX_ITER", "200"))
 
-TREE_MODELS = {"random_forest", "gradient_boosting", "decision_tree"}
-LINEAR_MODELS = {"logistic_regression", "linear_regression", "ridge", "lasso"}
+
+def _explained_by(kind: str) -> set:
+    return {
+        model_id
+        for group in (CLASSIFICATION_MODELS, REGRESSION_MODELS)
+        for model_id, cfg in group.items()
+        if cfg.get("explainer") == kind
+    }
+
+
+TREE_MODELS = _explained_by("tree")
+LINEAR_MODELS = _explained_by("linear")
 
 
 def _import_class(path: str):
@@ -240,6 +197,59 @@ def _train_single(
 
     result["feature_importances"] = _feature_importances(model, feature_names)
     return result, model, y_pred
+
+
+def _parse_optimize(options: Optional[dict], task: str) -> Optional[dict]:
+    if not options:
+        return None
+    method = options.get("method", "random")
+    scoring = options.get("scoring") or SCORING[task][0]
+    if method not in ("random", "grid"):
+        raise HTTPException(400, "optimize.method debe ser 'random' o 'grid'.")
+    if scoring not in SCORING[task]:
+        raise HTTPException(400, f"Metrica no valida para {task}: {scoring}")
+    iterations = max(1, min(MAX_ITERATIONS, int(options.get("iterations", 20))))
+    return {"method": method, "scoring": scoring, "iterations": iterations,
+            "grids": options.get("grids") or {}}
+
+
+def _search_space(model_id: str, cfg: dict, optimize: dict) -> dict:
+    grid = optimize["grids"].get(model_id, cfg.get("search") or {})
+    valid = _import_class(cfg["class"])().get_params()
+    if unknown := [name for name in grid if name not in valid]:
+        raise ValueError(f"Parametros no validos: {', '.join(unknown)}")
+    return {name: values for name, values in grid.items() if values}
+
+
+def _search(ModelClass, params: dict, grid: dict, X, y,
+            optimize: dict, cv_folds: int, random_state: int) -> dict:
+    from sklearn.model_selection import (
+        GridSearchCV, ParameterGrid, RandomizedSearchCV, cross_val_score,
+    )
+
+    total = len(ParameterGrid(grid))
+    scoring = optimize["scoring"]
+    if optimize["method"] == "grid":
+        if total > MAX_ITERATIONS:
+            raise ValueError(f"La malla tiene {total} combinaciones (maximo {MAX_ITERATIONS}).")
+        search = GridSearchCV(ModelClass(**params), grid, cv=cv_folds, scoring=scoring,
+                              n_jobs=-1, refit=False)
+        tested = total
+    else:
+        tested = min(optimize["iterations"], total)
+        search = RandomizedSearchCV(ModelClass(**params), grid, n_iter=tested, cv=cv_folds,
+                                    scoring=scoring, n_jobs=-1, refit=False,
+                                    random_state=random_state)
+    search.fit(X, y)
+    base = cross_val_score(ModelClass(**params), X, y, cv=cv_folds, scoring=scoring).mean()
+    improved = not search.best_score_ <= base
+    return {
+        "best_params": search.best_params_ if improved else {},
+        "base_score": _safe_float(base),
+        "search_score": _safe_float(search.best_score_ if improved else base),
+        "scoring": scoring,
+        "combinations": tested,
+    }
 
 
 def _prepare_data(df: pd.DataFrame, target: str, task: str,
@@ -464,8 +474,10 @@ def _build_dependence_data(shap_matrix: np.ndarray, X_explain: np.ndarray,
 async def list_models():
     """Devuelve los modelos disponibles por tipo de tarea."""
     return {
-        "classification": {k: v["label"] for k, v in CLASSIFICATION_MODELS.items()},
-        "regression":     {k: v["label"] for k, v in REGRESSION_MODELS.items()},
+        "classification": CLASSIFICATION_MODELS,
+        "regression":     REGRESSION_MODELS,
+        "scoring":        SCORING,
+        "max_iterations": MAX_ITERATIONS,
     }
 
 
@@ -495,6 +507,8 @@ async def train_models(dataset_id: str, body: dict):
     if not (0.05 <= test_size <= 0.5):
         raise HTTPException(400, "test_size debe estar entre 0.05 y 0.5.")
 
+    optimize = _parse_optimize(body.get("optimize"), task)
+
     df = require_dataset(dataset_id).copy()
 
     if target not in df.columns:
@@ -518,14 +532,23 @@ async def train_models(dataset_id: str, body: dict):
     best_y_pred    = None
     primary_metric = "accuracy" if task == "classification" else "r2"
 
+    grids: Dict[str, dict] = {}
+
     for model_id, cfg in model_registry.items():
         try:
             ModelClass = _import_class(cfg["class"])
+            params, tuning = dict(cfg["params"]), {}
+            if optimize and (grid := _search_space(model_id, cfg, optimize)):
+                tuning = _search(ModelClass, params, grid, X_train, y_train,
+                                 optimize, cv_folds, random_state)
+                grids[model_id] = grid
+                params.update(tuning["best_params"])
             metrics, fitted_model, y_pred = _train_single(
-                ModelClass, dict(cfg["params"]),
+                ModelClass, params,
                 X_train, X_test, y_train, y_test,
                 task, feature_names, cv_folds, cfg["label"],
             )
+            metrics.update(tuning)
             results[model_id] = metrics
             results[model_id]["_model_object"] = fitted_model
             results[model_id]["_model_id_key"] = model_id
@@ -581,6 +604,8 @@ async def train_models(dataset_id: str, body: dict):
         "random_state":   random_state,
         "scale_features": scale,
         "cv_folds":       cv_folds,
+        "optimize":       {**optimize, "grids": grids} if optimize else None,
+        "best_params":    {mid: m["best_params"] for mid, m in ranked if m.get("best_params")},
         "results": [
             {k: v for k, v in m.items() if k not in ("feature_importances", "confusion_matrix")}
             for _, m in ranked
@@ -685,7 +710,13 @@ async def compute_shap(dataset_id: str, body: dict):
         )
         cfg        = model_registry[chosen_id]
         ModelClass = _import_class(cfg["class"])
-        model      = ModelClass(**dict(cfg["params"]))
+        tuned      = next(
+            (entry.get("best_params", {}).get(chosen_id, {})
+             for entry in load_history(dataset_id)["trainings"]
+             if (entry["target"], entry["task"]) == (target, task)),
+            {},
+        )
+        model      = ModelClass(**{**cfg["params"], **tuned})
         model.fit(X_train, y_train)
 
     n_available = len(X_test_raw)

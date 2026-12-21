@@ -1,0 +1,7 @@
+.opt-toggle { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.opt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 10px; margin-top: 10px; }
+.opt-model { margin-top: 10px; border-top: 1px solid #e2e8f0; padding-top: 8px; font-size: 13px; color: #334155; }
+.opt-model summary { cursor: pointer; font-weight: 600; }
+.opt-table { overflow-x: auto; }
+.opt-table table { width: 100%; border-collapse: collapse; font-size: 12px; color: #334155; }
+.opt-table th, .opt-table td { padding: 6px 10px; border-bottom: 1px solid #e2e8f0; text-align: left; }

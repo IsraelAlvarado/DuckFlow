@@ -337,6 +337,32 @@ def _suggest_training(df: pd.DataFrame, cv_folds: int = 5) -> Optional[dict]:
     return None
 
 
+def _search_code(t: dict) -> List[str]:
+    options = t.get("optimize")
+    if not options or not options["grids"]:
+        return []
+    grid_search = options["method"] == "grid"
+    search = "GridSearchCV" if grid_search else "RandomizedSearchCV"
+    extra = "" if grid_search else f", random_state={t['random_state']}"
+    space = "espacio" if grid_search else (
+        f"espacio, n_iter=min({options['iterations']}, len(ParameterGrid(espacio)))"
+    )
+    cv, scoring = t["cv_folds"], options["scoring"]
+    return [
+        f"from sklearn.model_selection import ParameterGrid, {search}",
+        "",
+        f"espacios = {options['grids']!r}",
+        "for nombre, espacio in espacios.items():",
+        f"    busqueda = {search}(modelos[nombre], {space}, cv={cv}, scoring={scoring!r}, n_jobs=-1{extra})",
+        "    busqueda.fit(X_train, y_train)",
+        f"    base = cross_val_score(modelos[nombre], X_train, y_train, cv={cv}, scoring={scoring!r}).mean()",
+        "    if not busqueda.best_score_ <= base:",
+        "        modelos[nombre] = busqueda.best_estimator_",
+        "        print(nombre, busqueda.best_params_)",
+        "",
+    ]
+
+
 def _training_code(t: dict, index: int) -> List[str]:
     from routers.train import CLASSIFICATION_MODELS, LINEAR_MODELS, REGRESSION_MODELS, TREE_MODELS
 
@@ -394,6 +420,7 @@ def _training_code(t: dict, index: int) -> List[str]:
     out += [
         "",
         "modelos = {", *models, "}",
+        *_search_code(t),
         "resultados = {}",
         "for nombre, modelo in modelos.items():",
         "    try:",
