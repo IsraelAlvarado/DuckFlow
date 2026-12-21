@@ -27,8 +27,8 @@ from routers import (
     export_analysis,
     kaggle,
     merge,
+    sql,
     stats,
-    storage,
     train,
     transform,
 )
@@ -61,7 +61,7 @@ app.include_router(eda.router,             prefix=PREFIX)
 app.include_router(clean.router,           prefix=PREFIX)
 app.include_router(merge.router,           prefix=PREFIX)
 app.include_router(transform.router,       prefix=PREFIX)
-app.include_router(storage.router,         prefix=PREFIX)
+app.include_router(sql.router,             prefix=PREFIX)
 app.include_router(stats.router,           prefix=PREFIX)
 app.include_router(kaggle.router,          prefix=PREFIX)
 app.include_router(export_analysis.router, prefix=PREFIX)

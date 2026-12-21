@@ -1,5 +1,5 @@
 """
-core/store.py — Dataset store backed by DuckDB (local) or Supabase PostgreSQL.
+core/store.py — Dataset store backed by SQLite (local) or Supabase PostgreSQL.
 
 Public API:
   register(df, name, dataset_id=None) -> dict
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json as _json
 import os
+import sqlite3
 import uuid
 from pathlib import Path
 from typing import Dict, Optional
@@ -56,39 +57,35 @@ def add_step(history: dict, step: dict) -> dict:
     return {**history, "steps": history["steps"] + [step], "trainings": []}
 
 
-_con_duckdb: Optional["duckdb.DuckDBPyConnection"] = None
+_con_sqlite: Optional[sqlite3.Connection] = None
 
-def _init_duckdb():
-    global _con_duckdb
-    import duckdb
-    db_path = os.getenv("DB_PATH", "data/catalog.duckdb")
+def _get_con_sqlite() -> sqlite3.Connection:
+    global _con_sqlite
+    if _con_sqlite is not None:
+        return _con_sqlite
+    db_path = os.getenv("DB_PATH", "data/catalog.sqlite")
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-    _con_duckdb = duckdb.connect(db_path)
-    _con_duckdb.execute("""
+    _con_sqlite = sqlite3.connect(db_path, check_same_thread=False, isolation_level=None)
+    _con_sqlite.execute("""
         CREATE TABLE IF NOT EXISTS datasets (
-            id                       VARCHAR PRIMARY KEY,
-            name                     VARCHAR NOT NULL,
-            parquet_path             VARCHAR NOT NULL,
-            total_rows               BIGINT,
+            id                       TEXT PRIMARY KEY,
+            name                     TEXT NOT NULL,
+            parquet_path             TEXT NOT NULL,
+            total_rows               INTEGER,
             total_features           INTEGER,
-            columns_json             VARCHAR,
-            numeric_columns_json     VARCHAR,
-            categorical_columns_json VARCHAR,
-            datetime_columns_json    VARCHAR,
-            missing_total            BIGINT,
-            duplicates               BIGINT,
-            memory_kb                DOUBLE,
+            columns_json             TEXT,
+            numeric_columns_json     TEXT,
+            categorical_columns_json TEXT,
+            datetime_columns_json    TEXT,
+            missing_total            INTEGER,
+            duplicates               INTEGER,
+            memory_kb                REAL,
             created_at               TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    return _con_sqlite
 
-def _get_con_duckdb():
-    global _con_duckdb
-    if _con_duckdb is None:
-        _init_duckdb()
-    return _con_duckdb
-
-def _row_to_meta_duckdb(row) -> dict:
+def _row_to_meta_sqlite(row) -> dict:
     (id_, name, ppath, rows, feats, cols, num_cols, cat_cols,
      dt_cols, missing, dupes, mem_kb, created_at) = row
     return {
@@ -162,7 +159,7 @@ def _row_to_meta_pg(row) -> dict:
 def _get_con():
     if USE_SUPABASE:
         return _get_con_pg()
-    return _get_con_duckdb()
+    return _get_con_sqlite()
 
 def _execute(sql: str, params: Optional[list] = None):
     con = _get_con()
@@ -310,7 +307,7 @@ def list_meta() -> list:
         if USE_SUPABASE:
             m = _row_to_meta_pg(row)
         else:
-            m = _row_to_meta_duckdb(row)
+            m = _row_to_meta_sqlite(row)
         dataset_meta[m["id"]] = m
         result.append(m)
     return result
@@ -319,5 +316,5 @@ def list_meta() -> list:
 def load_all() -> None:
     for m in list_meta():
         dataset_meta[m["id"]] = m
-    backend = "Supabase PostgreSQL" if USE_SUPABASE else "DuckDB"
+    backend = "Supabase PostgreSQL" if USE_SUPABASE else "SQLite"
     print(f"[store] Catalog loaded ({backend}): {len(dataset_meta)} dataset(s) found.")

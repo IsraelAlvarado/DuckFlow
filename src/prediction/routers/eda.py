@@ -16,6 +16,16 @@ from core.store import dataset_meta, require_dataset
 router = APIRouter()
 
 
+def _finite(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {k: _finite(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_finite(v) for v in value]
+    if isinstance(value, float) and not np.isfinite(value):
+        return None
+    return value
+
+
 @router.get("/eda/{dataset_id}")
 async def exploratory_analysis(dataset_id: str):
     df = require_dataset(dataset_id)
@@ -91,7 +101,7 @@ async def exploratory_analysis(dataset_id: str):
 
     sample = df.head(15).fillna("").astype(str).to_dict(orient="records")
 
-    return {
+    return _finite({
         "dataset_id": dataset_id,
         "name": dataset_meta[dataset_id]["name"],
         "shape": {"rows": len(df), "cols": len(df.columns)},
@@ -104,4 +114,4 @@ async def exploratory_analysis(dataset_id: str):
         "distributions": distributions,
         "duplicates": int(df.duplicated().sum()),
         "sample_data": sample,
-    }
+    })

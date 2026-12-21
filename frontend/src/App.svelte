@@ -6,7 +6,7 @@
   import MergePanel from './components/MergePanel.svelte';
   import KagglePanel from './components/KagglePanel.svelte';
   import TransformPanel from './components/TransformPanel.svelte';
-  import StoragePanel from './components/Storagepanel.svelte';
+  import SqlPanel from './components/SqlPanel.svelte';
   import TrainPanel from './components/TrainPanel.svelte';
   import Chart from './components/Chart.svelte';
   import type { EChartsOption } from 'echarts';
@@ -348,7 +348,7 @@
     { id: 'train',     label: 'Entrenar'   },
     { id: 'chart',     label: 'Gráficas'   },
     { id: 'kaggle',    label: 'Kaggle'     },
-    { id: 'storage',   label: 'Almacén'    },
+    { id: 'sql',       label: 'SQL'        },
   ];
 </script>
 
@@ -578,11 +578,10 @@
           on:refresh={refreshDatasets}
         />
 
-      {:else if activeTab === 'storage'}
-        <StoragePanel
+      {:else if activeTab === 'sql'}
+        <SqlPanel
           apiBase={API}
-          {datasets}
-          on:refresh={refreshDatasets}
+          on:imported={async (e) => { await refreshDatasets(); selectDataset(e.detail.id); }}
         />
       {/if}
 

@@ -1,6 +1,6 @@
 # Data Analyzer — ETL & ML Platform
 
-Plataforma de analisis exploratorio, limpieza, transformacion y entrenamiento de modelos ML sobre datasets CSV. Interfaz web construida con Svelte + backend FastAPI + almacenamiento persistente en DuckDB y Parquet.
+Plataforma de analisis exploratorio, limpieza, transformacion y entrenamiento de modelos ML sobre datasets CSV. Interfaz web construida con Svelte + backend FastAPI + almacenamiento persistente en SQLite y Parquet.
 
 ---
 
@@ -16,7 +16,7 @@ Plataforma de analisis exploratorio, limpieza, transformacion y entrenamiento de
 | **Entrenamiento ML** | Clasificacion y regresion con hasta 6 modelos en paralelo, validacion cruzada, importancia de features, matriz de confusion |
 | **Graficas** | 10 tipos de visualizacion interactiva (ECharts) |
 | **Kaggle** | Busqueda, descarga y publicacion de datasets |
-| **Almacen** | Sincronizacion con Google Drive o S3/MinIO/R2 en multiples formatos |
+| **SQL** | Gestor para TiDB, MySQL y MariaDB con creacion de datasets desde consultas |
 | **Exportar analisis** | Script `.py` o Jupyter Notebook `.ipynb` con resultados reales embebidos |
 
 ---
@@ -34,24 +34,13 @@ fastapi
 uvicorn
 pandas
 numpy
-duckdb
+pymysql
 pyarrow
 scikit-learn
 scipy
 python-dotenv
 pyyaml
 kaggle
-```
-
-Dependencias opcionales segun el backend de almacenamiento elegido:
-
-```
-# Google Drive
-google-auth-oauthlib
-google-api-python-client
-
-# S3 / MinIO / Cloudflare R2
-boto3
 ```
 
 ---
@@ -71,16 +60,15 @@ ETL/Power-Bi/
 │           ├── MergePanel.svelte
 │           ├── TrainPanel.svelte      ← ML
 │           ├── KagglePanel.svelte
-│           ├── StoragePanel.svelte
+│           ├── SqlPanel.svelte
 │           └── Chart.svelte
 │
 ├── src/
 │   └── prediction/            # FastAPI backend
 │       ├── main.py
 │       ├── core/
-│       │   ├── store.py       # DuckDB + Parquet
-│       │   ├── kaggle_client.py
-│       │   └── storage_backends.py
+│       │   ├── store.py       # SQLite + Parquet
+│       │   └── kaggle_client.py
 │       └── routers/
 │           ├── datasets.py
 │           ├── eda.py
@@ -90,7 +78,7 @@ ETL/Power-Bi/
 │           ├── train.py       ← ML
 │           ├── stats.py
 │           ├── kaggle.py
-│           ├── storage.py
+│           ├── sql.py
 │           └── export_analysis.py
 │
 └── data/                      # Generado en tiempo de ejecucion (no versionado)
@@ -114,7 +102,7 @@ Variables disponibles en `.env.example`:
 ```env
 # Directorio de datos
 DATA_DIR=data/datasets
-DB_PATH=data/catalog.duckdb
+DB_PATH=data/catalog.sqlite
 
 # Fuentes ETL (pipeline.py)
 DATASET_SOURCE_DIR=data/raw
@@ -124,20 +112,13 @@ DATASET_OUTPUT_DIR=data/processed
 KAGGLE_USERNAME=<tu_usuario>
 api_token_kaggle=<tu_token>
 
-# Almacenamiento en nube (elige uno)
-STORAGE_BACKEND=          # gdrive | s3 | dejar vacio
-
-# Google Drive
-GDRIVE_FOLDER_ID=
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-
-# S3 / MinIO / Cloudflare R2
-S3_BUCKET=
-S3_PREFIX=datasets/
-AWS_ACCESS_KEY_ID=
-AWS_SECRET_ACCESS_KEY=
-S3_ENDPOINT=              # solo para MinIO o R2
+# Gestor SQL
+SQL_ACCESS_KEY=
+DB_HOST=
+DB_PORT=4000
+DB_USERNAME=
+DB_PASSWORD=
+DB_DATABASE=
 ```
 
 ---
@@ -228,12 +209,10 @@ GET    /api/v1/kaggle/search
 POST   /api/v1/kaggle/download
 POST   /api/v1/kaggle/upload
 
-GET    /api/v1/storage/status
-POST   /api/v1/storage/push
-POST   /api/v1/storage/pull
-GET    /api/v1/storage/list-remote
-POST   /api/v1/storage/push/{id}
-POST   /api/v1/storage/pull/{id}
+GET    /api/v1/sql/connections
+GET    /api/v1/sql/{conn}/tables
+POST   /api/v1/sql/{conn}/query
+POST   /api/v1/sql/{conn}/import
 ```
 
 ---
@@ -251,7 +230,7 @@ El panel de entrenamiento ML ofrece tres modos:
 
 ## Persistencia
 
-Los datasets se almacenan en Parquet dentro de `data/datasets/` y se catalogan en DuckDB (`data/catalog.duckdb`). Sobreviven reinicios del servidor. Los archivos de datos no se versionan; solo se versiona el codigo.
+Los datasets se almacenan en Parquet dentro de `data/datasets/` y se catalogan en SQLite (`data/catalog.sqlite`). Sobreviven reinicios del servidor. Los archivos de datos no se versionan; solo se versiona el codigo.
 
 ---
 

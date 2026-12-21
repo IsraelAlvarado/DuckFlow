@@ -54,12 +54,11 @@ client_secret*.json
 data/raw/
 data/processed/
 data/datasets/
-data/catalog.duckdb
-data/catalog.duckdb.wal
+data/catalog.sqlite
 data/*.parquet
 data/*.csv
 data/*.db
-data/*.duckdb
+data/*.sqlite
 
 # Mantener estructura de carpetas vacia
 !data/.gitkeep

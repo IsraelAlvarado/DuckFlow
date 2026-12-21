@@ -1,0 +1,30 @@
+.sql-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; }
+.sql-card { background: white; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; min-width: 0; }
+.sql-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sql-layout { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); gap: 12px; align-items: start; }
+.sql-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.sql-title { margin: 0 0 8px; font-size: 13px; color: #0f172a; }
+.sql-tables { max-height: 70vh; overflow: auto; font-size: 13px; color: #334155; }
+.sql-tables summary { cursor: pointer; padding: 4px 0; font-weight: 600; overflow-wrap: anywhere; }
+.sql-tables ul { list-style: none; margin: 4px 0 8px; padding-left: 12px; }
+.sql-tables li { display: flex; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
+.sql-tables small { color: #94a3b8; }
+.sql-link { border: 0; background: none; color: #2563eb; cursor: pointer; padding: 0 12px; }
+.sql-input { flex: 1 1 180px; min-width: 0; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; }
+.sql-editor { width: 100%; resize: vertical; margin-bottom: 8px; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-family: ui-monospace, monospace; font-size: 13px; }
+.sql-btn { padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; color: #334155; font-weight: 600; cursor: pointer; }
+.sql-btn-primary { background: #0f172a; border-color: #0f172a; color: white; }
+.sql-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.sql-meta { margin: 0 0 8px; font-size: 12px; color: #64748b; }
+.sql-scroll { max-height: 55vh; overflow: auto; }
+.sql-scroll table { width: 100%; border-collapse: collapse; font-size: 12px; color: #334155; }
+.sql-scroll th, .sql-scroll td { padding: 6px 10px; border-bottom: 1px solid #e2e8f0; text-align: left; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+.sql-scroll th { position: sticky; top: 0; background: #f1f5f9; }
+.sql-alert { padding: 10px 12px; border-radius: 8px; font-size: 13px; overflow-wrap: anywhere; }
+.sql-error { background: #fef2f2; color: #b91c1c; }
+.sql-ok { background: #f0fdf4; color: #15803d; }
+
+@media (max-width: 768px) {
+  .sql-layout { grid-template-columns: minmax(0, 1fr); }
+  .sql-tables { max-height: 30vh; }
+}

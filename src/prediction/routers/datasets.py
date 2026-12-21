@@ -36,7 +36,7 @@ router = APIRouter()
 @router.get("/datasets")
 async def list_datasets():
     """
-    Returns all datasets from the DuckDB catalog.
+    Returns all datasets from the dataset catalog.
     Metadata is always read from the persistent store so datasets
     survive server restarts.
     """
