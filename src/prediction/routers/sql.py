@@ -10,10 +10,11 @@ import ssl
 from contextlib import contextmanager
 from decimal import Decimal
 from typing import Any, Iterator, List, Optional, Tuple
+from urllib.parse import urlsplit
 
 import pandas as pd
 import pymysql
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from core.store import register
@@ -25,8 +26,21 @@ CONNECTIONS = {
 }
 
 
-def _check_key(x_sql_key: str = Header(default="")) -> None:
-    expected = os.getenv("SQL_ACCESS_KEY", "")
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+LOCAL_KEY = "local"
+
+
+def _is_local(request: Request) -> bool:
+    if not request.client or request.client.host not in LOCAL_HOSTS:
+        return False
+    if "x-forwarded-for" in request.headers:
+        return False
+    urls = [f"//{request.headers.get('host', '')}", request.headers.get("origin")]
+    return all(urlsplit(url).hostname in LOCAL_HOSTS for url in urls if url)
+
+
+def _check_key(request: Request, x_sql_key: str = Header(default="")) -> None:
+    expected = os.getenv("SQL_ACCESS_KEY") or (LOCAL_KEY if _is_local(request) else "")
     if not expected:
         raise HTTPException(503, "Define SQL_ACCESS_KEY en el servidor para habilitar el gestor SQL.")
     if not hmac.compare_digest(x_sql_key.encode(), expected.encode()):
