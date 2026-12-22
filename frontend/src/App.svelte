@@ -404,6 +404,7 @@
       {datasets}
       selectedId={selectedDatasetId}
       apiBase={API}
+      load={options?.load}
       on:refresh={refreshDatasets}
       on:select={(e) => selectDataset(e.detail.id)}
     />

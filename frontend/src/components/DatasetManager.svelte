@@ -18,21 +18,33 @@
   export let datasets: Dataset[] = [];
   export let selectedId: string | null = null;
   export let apiBase = 'http://127.0.0.1:8000';
+  export let load: any = null;
 
   const dispatch = createEventDispatcher();
 
-  // ── Engine selection ──────────────────────────────────────────────
-  type Engine = 'pandas' | 'polars';
-  let engine: Engine = 'pandas';
+  let engine = 'pandas';
+  let separator = 'auto';
+  let encoding = 'auto';
+  let decimal = 'auto';
+  let header = true;
+  let skipRows = '';
+  let defaultsApplied = false;
 
-  const ENGINE_OPTIONS: { value: Engine; label: string; desc: string }[] = [
-    { value: 'pandas', label: 'Pandas',  desc: 'Compatible, estable, ideal para datasets pequeños y medianos' },
-    { value: 'polars', label: 'Polars',  desc: 'Más rápido en archivos grandes' },
-  ];
+  $: if (load && !defaultsApplied) {
+    const d = load.defaults ?? {};
+    engine = load.engines?.[0]?.id ?? engine;
+    separator = d.separator ?? separator;
+    encoding = d.encoding ?? encoding;
+    decimal = d.decimal ?? decimal;
+    header = d.header ?? header;
+    skipRows = d.skip_rows == null ? '' : String(d.skip_rows);
+    defaultsApplied = true;
+  }
 
-  // ── Upload state ───────────────────────────────────────────────────
-  let csvFiles: File[] = [];
-  let archiveFile: File | null = null;
+  $: engines = load?.engines ?? [];
+  $: accept = (load?.extensions ?? ['.csv']).join(',');
+  $: formatList = (load?.extensions ?? ['.csv']).join(', ');
+
   let archiveId: string | null = null;
   let archiveCsvList: string[] = [];
   let selectedArchiveCsvs: string[] = [];
@@ -41,13 +53,64 @@
   let loadingExtract = false;
   let error = '';
   let successMsg = '';
+  let successTimer: ReturnType<typeof setTimeout>;
 
   let csvInput: HTMLInputElement | null = null;
   let archiveInput: HTMLInputElement | null = null;
 
   function showSuccess(msg: string): void {
+    clearTimeout(successTimer);
     successMsg = msg;
-    setTimeout(() => (successMsg = ''), 3000);
+    successTimer = setTimeout(() => (successMsg = ''), 8000);
+  }
+
+  function labelOf(list: any[] | undefined, id: string): string {
+    return list?.find((o) => o.id === id)?.label ?? id;
+  }
+
+  function readNote(info: any): string {
+    const r = info.read;
+    if (!r) return '';
+    const parts: string[] = [];
+    if (r.separator !== ',') parts.push(`separador ${labelOf(load?.separators, r.separator)}`);
+    if (r.decimal === ',') parts.push('decimal con coma');
+    if (r.encoding !== 'utf-8-sig') parts.push(`codificación ${labelOf(load?.encodings, r.encoding)}`);
+    if (r.skip_rows > 0) parts.push(`${r.skip_rows} fila(s) omitidas al inicio`);
+    if (!r.header) parts.push('sin cabecera');
+    return parts.length ? `${info.name}: ${parts.join(', ')}` : '';
+  }
+
+  function appendReadOptions(form: FormData): void {
+    form.append('engine', engine);
+    form.append('separator', separator);
+    form.append('encoding', encoding);
+    form.append('decimal', decimal);
+    form.append('header', String(header));
+    form.append('skip_rows', skipRows === '' ? '' : String(skipRows));
+  }
+
+  async function postForm(path: string, form: FormData): Promise<any> {
+    const res = await fetch(`${apiBase}/api/v1/${path}`, { method: 'POST', body: form });
+    let data: any = null;
+    try { data = await res.json(); } catch { /* respuesta sin JSON */ }
+    if (!res.ok) {
+      const detail = data?.detail;
+      throw new Error(
+        typeof detail === 'string' ? detail
+          : Array.isArray(detail) ? detail.map((d: any) => d.msg).join(' | ')
+          : `El servidor respondió con el error ${res.status}.`
+      );
+    }
+    return data;
+  }
+
+  function handleLoaded(data: any, what: string): boolean {
+    if (data.errors?.length) error = data.errors.map((e: any) => `${e.name}: ${e.error}`).join('\n');
+    if (!data.loaded?.length) return false;
+    const notes = data.loaded.map(readNote).filter(Boolean);
+    showSuccess([`${data.loaded.length} ${what} con ${engineLabel(data.engine)}.`, ...notes].join('\n'));
+    dispatch('refresh');
+    return true;
   }
 
   async function uploadCsvs(): Promise<void> {
@@ -56,17 +119,11 @@
     error = '';
     const form = new FormData();
     for (const f of csvInput.files) form.append('files', f);
-    form.append('engine', engine);
+    appendReadOptions(form);
     try {
-      const res = await fetch(`${apiBase}/api/v1/upload-csv`, { method: 'POST', body: form });
-      const data = await res.json();
-      if (data.errors?.length) error = data.errors.map((e: any) => `${e.name}: ${e.error}`).join(' | ');
-      if (data.loaded?.length) {
-        showSuccess(`${data.loaded.length} dataset(s) cargados con ${engineLabel(data.engine)}.`);
-        dispatch('refresh');
-      }
+      handleLoaded(await postForm('upload-csv', form), 'dataset(s) cargados');
     } catch (e) {
-      error = String(e);
+      error = e instanceof Error ? e.message : String(e);
     } finally {
       loadingCsv = false;
       if (csvInput) csvInput.value = '';
@@ -83,14 +140,12 @@
     const form = new FormData();
     form.append('file', archiveInput.files[0]);
     try {
-      const res = await fetch(`${apiBase}/api/v1/upload-archive`, { method: 'POST', body: form });
-      if (!res.ok) { const d = await res.json(); throw new Error(d.detail); }
-      const data = await res.json();
+      const data = await postForm('upload-archive', form);
       archiveId = data.archive_id;
       archiveCsvList = data.files;
       if (!archiveCsvList.length) error = 'El archivo comprimido no contiene CSVs.';
     } catch (e) {
-      error = String(e);
+      error = e instanceof Error ? e.message : String(e);
     } finally {
       loadingArchive = false;
     }
@@ -115,19 +170,15 @@
     const form = new FormData();
     form.append('archive_id', archiveId);
     form.append('selected_files', JSON.stringify(selectedArchiveCsvs));
-    form.append('engine', engine);
+    appendReadOptions(form);
     try {
-      const res = await fetch(`${apiBase}/api/v1/extract-from-archive`, { method: 'POST', body: form });
-      const data = await res.json();
-      if (data.errors?.length) error = data.errors.map((e: any) => `${e.name}: ${e.error}`).join(' | ');
-      if (data.loaded?.length) {
-        showSuccess(`${data.loaded.length} archivo(s) extraidos y cargados con ${engineLabel(data.engine)}.`);
+      const data = await postForm('extract-from-archive', form);
+      if (handleLoaded(data, 'archivo(s) extraídos y cargados')) {
         archiveId = null; archiveCsvList = []; selectedArchiveCsvs = [];
         if (archiveInput) archiveInput.value = '';
-        dispatch('refresh');
       }
     } catch (e) {
-      error = String(e);
+      error = e instanceof Error ? e.message : String(e);
     } finally {
       loadingExtract = false;
     }
@@ -144,7 +195,7 @@
   }
 
   function engineLabel(e: string): string {
-    return e === 'polars' ? 'Polars' : 'Pandas';
+    return labelOf(engines, e);
   }
 </script>
 
@@ -155,34 +206,71 @@
     <p class="sidebar-subtitle">v2.0 — multi-dataset</p>
   </div>
 
-  <!-- Engine Selector -->
-  <div class="sidebar-section">
-    <p class="section-label">Motor de lectura</p>
-    <div class="engine-toggle">
-      {#each ENGINE_OPTIONS as opt}
-        <button
-          class="engine-btn"
-          class:engine-btn-active={engine === opt.value}
-          on:click={() => (engine = opt.value)}
-          title={opt.desc}
-        >
-          {opt.label}
-        </button>
-      {/each}
+  {#if load}
+    <div class="sidebar-section">
+      <p class="section-label">Motor de lectura</p>
+      <div class="engine-toggle">
+        {#each engines as opt}
+          <button
+            class="engine-btn"
+            class:engine-btn-active={engine === opt.id}
+            on:click={() => (engine = opt.id)}
+            title={opt.desc}
+          >
+            {opt.label}
+          </button>
+        {/each}
+      </div>
+      <p class="engine-desc">{engines.find((o) => o.id === engine)?.desc ?? ''}</p>
+
+      <details class="read-options">
+        <summary>Opciones de lectura</summary>
+        <p class="field-hint">
+          Por defecto todo se detecta automáticamente. Cambia estos valores solo si un archivo no se lee bien.
+        </p>
+        <label class="opt-field">
+          <span>Separador de columnas</span>
+          <select class="opt-control" bind:value={separator}>
+            {#each load.separators as o}<option value={o.id}>{o.label}</option>{/each}
+          </select>
+        </label>
+        <label class="opt-field">
+          <span>Codificación</span>
+          <select class="opt-control" bind:value={encoding}>
+            {#each load.encodings as o}<option value={o.id}>{o.label}</option>{/each}
+          </select>
+        </label>
+        <label class="opt-field">
+          <span>Separador decimal</span>
+          <select class="opt-control" bind:value={decimal}>
+            {#each load.decimals as o}<option value={o.id}>{o.label}</option>{/each}
+          </select>
+        </label>
+        <label class="opt-field">
+          <span>Filas a omitir al inicio</span>
+          <input class="opt-control" type="number" min="0" step="1" placeholder="Automático"
+            bind:value={skipRows} />
+        </label>
+        <label class="opt-check">
+          <input type="checkbox" bind:checked={header} />
+          La primera fila es la cabecera
+        </label>
+        <p class="field-hint">
+          Desmárcala si el archivo trae solo datos: las columnas se llamarán col_1, col_2, etc.
+        </p>
+      </details>
     </div>
-    <p class="engine-desc">
-      {ENGINE_OPTIONS.find(o => o.value === engine)?.desc ?? ''}
-    </p>
-  </div>
+  {/if}
 
   <!-- Upload CSV -->
   <div class="sidebar-section">
-    <p class="section-label">Cargar CSV(s)</p>
-    <input type="file" accept=".csv" multiple bind:this={csvInput}
+    <p class="section-label">Cargar archivos de datos</p>
+    <input type="file" {accept} multiple bind:this={csvInput}
       on:change={uploadCsvs} class="hidden-input" id="csv-upload" />
     <label for="csv-upload" class="upload-btn upload-btn-blue">
-      {loadingCsv ? 'Cargando...' : '+ Seleccionar CSV(s)'}
+      {loadingCsv ? 'Cargando...' : '+ Seleccionar archivos'}
     </label>
+    <p class="field-hint">Formatos: {formatList}</p>
   </div>
 
   <!-- Upload Archive -->
@@ -225,10 +313,16 @@
 
   <!-- Messages -->
   {#if error}
-    <div class="msg msg-error">{error}</div>
+    <div class="msg msg-error" role="alert">
+      <span class="msg-text">{error}</span>
+      <button class="msg-close" aria-label="Cerrar mensaje" on:click={() => (error = '')}>×</button>
+    </div>
   {/if}
   {#if successMsg}
-    <div class="msg msg-success">{successMsg}</div>
+    <div class="msg msg-success" role="status">
+      <span class="msg-text">{successMsg}</span>
+      <button class="msg-close" aria-label="Cerrar mensaje" on:click={() => (successMsg = '')}>×</button>
+    </div>
   {/if}
 
   <!-- Dataset list -->

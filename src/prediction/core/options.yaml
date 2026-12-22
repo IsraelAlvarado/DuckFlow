@@ -81,3 +81,26 @@ charts:
   - {id: histogram, label: Histograma, inputs: [x]}
   - {id: funnel, label: Embudo, inputs: [category]}
   - {id: radar, label: Radar, inputs: [category, auto]}
+
+load:
+  engines:
+    - {id: pandas, label: Pandas, desc: "Compatible, estable, ideal para datasets pequeños y medianos"}
+    - {id: polars, label: Polars, desc: "Más rápido en archivos grandes"}
+  separators:
+    - {id: auto, label: Automático}
+    - {id: ",", label: "Coma ( , )"}
+    - {id: ";", label: "Punto y coma ( ; )"}
+    - {id: "\t", label: Tabulación}
+    - {id: "|", label: "Barra vertical ( | )"}
+  encodings:
+    - {id: auto, label: Automática}
+    - {id: utf-8-sig, label: UTF-8}
+    - {id: cp1252, label: Windows-1252 (Excel)}
+    - {id: latin-1, label: Latin-1}
+  decimals:
+    - {id: auto, label: Automático}
+    - {id: ".", label: "Punto ( . )"}
+    - {id: ",", label: "Coma ( , )"}
+  extensions: [.csv, .tsv, .txt]
+  sniff_lines: 50
+  defaults: {separator: auto, encoding: auto, decimal: auto, header: true, skip_rows: null}

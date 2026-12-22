@@ -8,11 +8,19 @@ import zipfile
 from typing import List
 
 import pandas as pd
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 
 from core.config import OPTIONS
-from core.engine import DEFAULT_ENGINE, SUPPORTED_ENGINES, read_csv
+from core.engine import (
+    DEFAULT_ENGINE,
+    EXTENSIONS,
+    SUPPORTED_ENGINES,
+    ReadOptions,
+    is_supported_file,
+    parse_options,
+    read_csv_detailed,
+)
 from core.store import (
     archives,
     dataset_meta,
@@ -31,6 +39,19 @@ except ImportError:
     RAR_SUPPORTED = False
 
 router = APIRouter()
+
+
+def read_options(
+    separator: str = Form("auto"),
+    encoding: str = Form("auto"),
+    decimal: str = Form("auto"),
+    header: str = Form("true"),
+    skip_rows: str = Form(""),
+) -> ReadOptions:
+    try:
+        return parse_options(separator, encoding, header, skip_rows, decimal)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
 
 
 # ── List ───────────────────────────────────────────────────────────────
@@ -65,14 +86,16 @@ async def remove_dataset(dataset_id: str):
 async def upload_csv(
     files: List[UploadFile] = File(...),
     engine: str = Form(DEFAULT_ENGINE),
+    options: ReadOptions = Depends(read_options),
 ):
     """
     Upload one or more CSV files.
 
     Parameters
     ----------
-    files  : one or more CSV files
-    engine : parsing engine — "pandas" (default) or "polars"
+    files   : one or more CSV files
+    engine  : parsing engine — "pandas" (default) or "polars"
+    options : separator, encoding, decimal, header and skip_rows (auto-detected by default)
     """
     if engine not in SUPPORTED_ENGINES:
         raise HTTPException(
@@ -82,17 +105,21 @@ async def upload_csv(
 
     results, errors = [], []
     for file in files:
-        if not file.filename.lower().endswith(".csv"):
-            errors.append({"name": file.filename, "error": "No es un archivo CSV."})
+        if not is_supported_file(file.filename):
+            errors.append({
+                "name": file.filename,
+                "error": f"Formato no admitido. Usa: {', '.join(EXTENSIONS)}.",
+            })
             continue
         try:
             contents = await file.read()
-            df = read_csv(contents, engine=engine)
+            df, details = read_csv_detailed(contents, engine, options)
             if df.empty:
                 errors.append({"name": file.filename, "error": "El archivo está vacío."})
                 continue
             info = register(df, file.filename)
             info["engine_used"] = engine
+            info["read"] = details
             results.append(info)
         except Exception as exc:
             errors.append({"name": file.filename, "error": str(exc)})
@@ -124,11 +151,11 @@ async def upload_archive(file: UploadFile = File(...)):
             with zipfile.ZipFile(tmp.name) as z:
                 csv_files = [
                     f for f in z.namelist()
-                    if f.lower().endswith(".csv") and not os.path.basename(f).startswith(".")
+                    if is_supported_file(f) and not os.path.basename(f).startswith(".")
                 ]
         else:
             with rarfile.RarFile(tmp.name) as r:
-                csv_files = [f for f in r.namelist() if f.lower().endswith(".csv")]
+                csv_files = [f for f in r.namelist() if is_supported_file(f)]
     except Exception as exc:
         os.unlink(tmp.name)
         raise HTTPException(400, f"Error leyendo archivo comprimido: {exc}")
@@ -144,6 +171,7 @@ async def extract_from_archive(
     archive_id: str = Form(...),
     selected_files: str = Form(...),
     engine: str = Form(DEFAULT_ENGINE),
+    options: ReadOptions = Depends(read_options),
 ):
     """
     Extract and load specific CSV files from a previously uploaded archive.
@@ -153,6 +181,7 @@ async def extract_from_archive(
     archive_id     : ID returned by /upload-archive
     selected_files : JSON array of file paths within the archive
     engine         : parsing engine — "pandas" (default) or "polars"
+    options        : separator, encoding, header and skip_rows
     """
     if engine not in SUPPORTED_ENGINES:
         raise HTTPException(
@@ -178,9 +207,10 @@ async def extract_from_archive(
                 try:
                     with opener.open(fname) as f:
                         raw = f.read()
-                    df = read_csv(raw, engine=engine)
+                    df, details = read_csv_detailed(raw, engine, options)
                     info = register(df, os.path.basename(fname))
                     info["engine_used"] = engine
+                    info["read"] = details
                     results.append(info)
                 except Exception as exc:
                     errors.append({"name": fname, "error": str(exc)})
