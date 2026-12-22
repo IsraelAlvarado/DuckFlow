@@ -8,6 +8,7 @@
   import TransformPanel from './components/TransformPanel.svelte';
   import SqlPanel from './components/SqlPanel.svelte';
   import TrainPanel from './components/TrainPanel.svelte';
+  import ClusterPanel from './components/ClusterPanel.svelte';
   import Chart from './components/Chart.svelte';
   import type { EChartsOption } from 'echarts';
 
@@ -67,6 +68,7 @@
     { id: 'transform',     label: 'Transformar'              },
     { id: 'merge',         label: 'Combinar'                 },
     { id: 'train',         label: 'Entrenar'                 },
+    { id: 'cluster',       label: 'Clustering y PCA'         },
     { id: 'chart',         label: 'Gráficos'                 },
   ];
   type ChartSpec = { type: string; category: string; x: string; y: string };
@@ -340,6 +342,7 @@
     { id: 'transform', label: 'Transformar'},
     { id: 'merge',     label: 'Combinar'   },
     { id: 'train',     label: 'Entrenar'   },
+    { id: 'cluster',   label: 'Agrupar'    },
     { id: 'chart',     label: 'Gráficas'   },
     { id: 'kaggle',    label: 'Kaggle'     },
     { id: 'sql',       label: 'SQL'        },
@@ -440,7 +443,7 @@
     <div class="panel-area">
 
       {#if activeTab === 'eda'}
-        <EdaPanel datasetId={selectedDatasetId} apiBase={API} />
+        <EdaPanel datasetId={selectedDatasetId} apiBase={API} sampleConfig={options?.eda?.sample} />
 
       {:else if activeTab === 'clean'}
         <CleaningPanel
@@ -474,6 +477,16 @@
 
       {:else if activeTab === 'train'}
         <TrainPanel
+          datasetId={selectedDatasetId}
+          datasetMeta={selectedMeta}
+          apiBase={API}
+          on:refresh={refreshDatasets}
+          on:selectDataset={(e) => { selectDataset(e.detail.id); activeTab = 'eda'; }}
+        />
+
+      {:else if activeTab === 'cluster'}
+        <ClusterPanel
+          {options}
           datasetId={selectedDatasetId}
           datasetMeta={selectedMeta}
           apiBase={API}

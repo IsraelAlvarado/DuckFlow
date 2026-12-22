@@ -3,17 +3,42 @@ routers/eda.py — Exploratory Data Analysis endpoint.
 
 Endpoints:
   GET /api/v1/eda/{id}
+  GET /api/v1/eda/{id}/sample?size=15&mode=head
 """
 from __future__ import annotations
 
 from typing import Any, Dict
 
 import numpy as np
-from fastapi import APIRouter
+import pandas as pd
+from fastapi import APIRouter, HTTPException
 
+from core.config import OPTIONS
 from core.store import dataset_meta, require_dataset
 
 router = APIRouter()
+
+SAMPLE = OPTIONS["eda"]["sample"]
+SAMPLE_MODES = [m["id"] for m in SAMPLE["modes"]]
+RANDOM_SEED = OPTIONS["cluster"]["seed"]
+
+
+def _sample_rows(df: pd.DataFrame, size: int, mode: str) -> Dict[str, Any]:
+    if mode not in SAMPLE_MODES:
+        raise HTTPException(400, f"Modo de muestra no soportado. Usa: {', '.join(SAMPLE_MODES)}.")
+    if not 1 <= size <= SAMPLE["max"]:
+        raise HTTPException(400, f"El tamaño de la muestra debe estar entre 1 y {SAMPLE['max']}.")
+    picked = {
+        "head": lambda: df.head(size),
+        "tail": lambda: df.tail(size),
+        "random": lambda: df.sample(n=min(size, len(df)), random_state=RANDOM_SEED).sort_index(),
+    }[mode]()
+    return {
+        "size": size,
+        "mode": mode,
+        "total": len(df),
+        "rows": picked.fillna("").astype(str).to_dict(orient="records"),
+    }
 
 
 def _finite(value: Any) -> Any:
@@ -99,8 +124,6 @@ async def exploratory_analysis(dataset_id: str):
             "bins": [round(float(x), 4) for x in edges.tolist()],
         }
 
-    sample = df.head(15).fillna("").astype(str).to_dict(orient="records")
-
     return _finite({
         "dataset_id": dataset_id,
         "name": dataset_meta[dataset_id]["name"],
@@ -113,5 +136,14 @@ async def exploratory_analysis(dataset_id: str):
         "correlation": correlation,
         "distributions": distributions,
         "duplicates": int(df.duplicated().sum()),
-        "sample_data": sample,
+        "sample": _sample_rows(df, SAMPLE["default"], SAMPLE["default_mode"]),
     })
+
+
+@router.get("/eda/{dataset_id}/sample")
+async def sample_rows(
+    dataset_id: str,
+    size: int = SAMPLE["default"],
+    mode: str = SAMPLE["default_mode"],
+):
+    return _sample_rows(require_dataset(dataset_id), size, mode)

@@ -44,9 +44,9 @@ def _history_path(dataset_id: str) -> Path:
 def load_history(dataset_id: str) -> dict:
     path = _history_path(dataset_id)
     if path.exists():
-        return _json.loads(path.read_text(encoding="utf-8"))
+        return {"clusterings": [], **_json.loads(path.read_text(encoding="utf-8"))}
     name = dataset_meta.get(dataset_id, {}).get("name", dataset_id)
-    return {"source": name, "steps": [], "trainings": []}
+    return {"source": name, "steps": [], "trainings": [], "clusterings": []}
 
 def save_history(dataset_id: str, history: dict) -> None:
     _history_path(dataset_id).write_text(
@@ -54,7 +54,7 @@ def save_history(dataset_id: str, history: dict) -> None:
     )
 
 def add_step(history: dict, step: dict) -> dict:
-    return {**history, "steps": history["steps"] + [step], "trainings": []}
+    return {**history, "steps": history["steps"] + [step], "trainings": [], "clusterings": []}
 
 
 _con_sqlite: Optional[sqlite3.Connection] = None

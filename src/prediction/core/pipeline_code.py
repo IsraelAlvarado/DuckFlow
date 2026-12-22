@@ -4,20 +4,23 @@ combinación, entrenamiento y gráficos para la exportación del análisis.
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
+import numpy as np
 import pandas as pd
 
+from core.clustering import ALGORITHMS, CONFIG as CLUSTER, PCA_CONFIG, SCALERS, default_params, unique_name
 from core.config import OPTIONS
 from core.store import dataset_meta, list_meta, load_history, require_dataset
 
-PIPELINE_SECTIONS = ["clean", "transform", "merge", "train", "chart"]
+PIPELINE_SECTIONS = ["clean", "transform", "merge", "train", "cluster", "chart"]
 
 _TITLES = {
     "clean": "Limpieza",
     "transform": "Transformaciones",
     "merge": "Combinación",
     "train": "Entrenamiento",
+    "cluster": "Clustering y PCA",
     "chart": "Gráficos",
 }
 
@@ -50,6 +53,49 @@ def _indent(lines: List[str]) -> List[str]:
 def _function(name: str, body: List[str], args: str = "df") -> List[str]:
     return [f"def {name}({args}):", *_indent(body), "    return df", ""]
 
+
+
+def _import_line(path: str) -> Tuple[str, str]:
+    module, name = path.rsplit(".", 1)
+    return f"from {module} import {name}", name
+
+
+def _matrix_lines(p: dict) -> List[str]:
+    imports: List[str] = []
+    scale = "X = datos.to_numpy(dtype=float)"
+    if path := SCALERS[p["scaler"]].get("class"):
+        line, name = _import_line(path)
+        imports, scale = [line], f"X = {name}().fit_transform(datos)"
+    return [
+        *imports,
+        f"datos = df[{p['columns']!r}].replace([np.inf, -np.inf], np.nan).dropna()",
+        scale,
+    ]
+
+
+def _pca_call(components: int) -> str:
+    return (f"PCA(n_components={components}, svd_solver={PCA_CONFIG['solver']!r}, "
+            f"random_state={PCA_CONFIG['seed']})")
+
+
+def _cluster_lines(p: dict) -> List[str]:
+    line, name = _import_line(ALGORITHMS[p["algorithm"]]["class"])
+    return [
+        line,
+        *_matrix_lines(p),
+        f"etiquetas = {name}(**{p['params']!r}).fit_predict(X)",
+        f"df[{p['column']!r}] = pd.Series(etiquetas, index=datos.index).astype('Int64')",
+    ]
+
+
+def _pca_lines(p: dict) -> List[str]:
+    return [
+        "from sklearn.decomposition import PCA",
+        *_matrix_lines(p),
+        f"componentes = {_pca_call(p['n_components'])}.fit_transform(X)",
+        f"for i, nombre in enumerate({p['names']!r}):",
+        "    df[nombre] = pd.Series(componentes[:, i], index=datos.index)",
+    ]
 
 
 def _clean_code(p: dict) -> List[str]:
@@ -114,6 +160,12 @@ def _transform_code(p: dict) -> List[str]:
     op = p.get("operation", "").strip()
     col = p.get("column")
     series = f"df[{col!r}]"
+
+    if op == "cluster":
+        return _cluster_lines(p)
+
+    if op == "pca":
+        return _pca_lines(p)
 
     if op == "groupby":
         agg = {c: f if isinstance(f, list) else [f] for c, f in p.get("agg", {}).items()}
@@ -501,6 +553,102 @@ def _training_section(df: pd.DataFrame, history: dict) -> dict:
 
 
 
+def _suggest_cluster(df: pd.DataFrame) -> List[dict]:
+    columns = df.select_dtypes(include="number").columns.tolist()[: CLUSTER["suggest_columns"]]
+    complete = df[columns].replace([np.inf, -np.inf], np.nan).dropna()
+    if len(columns) < CLUSTER["min_columns"] or len(complete) < CLUSTER["min_rows"]:
+        return []
+    algorithm = next(iter(ALGORITHMS))
+    common = {"columns": columns, "scaler": CLUSTER["default_scaler"], "results": None}
+    fitted = min(len(columns), PCA_CONFIG["max_components"], len(complete))
+    components = min(PCA_CONFIG["default_components"], fitted)
+    return [
+        {"kind": "cluster", "algorithm": algorithm, "params": default_params(algorithm),
+         "column": unique_name(CLUSTER["label_column"], df.columns), **common},
+        {"kind": "pca", "n_components": components, "fitted": fitted,
+         "names": [f"{PCA_CONFIG['prefix']}{i}" for i in range(1, components + 1)], **common},
+    ]
+
+
+def _cluster_run_code(run: dict, index: int) -> List[str]:
+    label = ALGORITHMS[run["algorithm"]]["label"] if run["kind"] == "cluster" else "PCA"
+    title = f"{label}: {', '.join(run['columns'][:4])}{'...' if len(run['columns']) > 4 else ''}"
+    plot = [
+        "fig, ax = plt.subplots(figsize=(8, 5))",
+        "ax.set_xlabel('Componente 1')",
+        "ax.set_ylabel('Componente 2')",
+        f"ax.set_title({title!r})",
+        "plt.tight_layout()",
+        "plt.show()",
+    ]
+    if run["kind"] == "cluster":
+        name = f"agrupar_{index}"
+        body = [
+            "from sklearn.decomposition import PCA",
+            "from sklearn.metrics import silhouette_score",
+            *_cluster_lines(run),
+            "mascara = etiquetas != -1",
+            "if len(np.unique(etiquetas[mascara])) > 1:",
+            f"    print('Silhouette:', round(silhouette_score(X[mascara], etiquetas[mascara], "
+            f"sample_size={CLUSTER['silhouette_sample']}, random_state={CLUSTER['seed']}), 4))",
+            f"print(df[{run['column']!r}].value_counts(dropna=False).sort_index())",
+            f"plano = {_pca_call(2)}.fit_transform(X)",
+            plot[0],
+            "ax.scatter(plano[:, 0], plano[:, 1], c=etiquetas, cmap='tab10', s=12, alpha=0.7)",
+            *plot[1:],
+        ]
+    else:
+        name = f"pca_{index}"
+        body = [
+            "from sklearn.decomposition import PCA",
+            *_matrix_lines(run),
+            f"modelo = {_pca_call(run['fitted'])}.fit(X)",
+            "componentes = [f'PC{i}' for i in range(1, modelo.n_components_ + 1)]",
+            "print(pd.DataFrame({'varianza': modelo.explained_variance_ratio_,",
+            "                    'acumulada': np.cumsum(modelo.explained_variance_ratio_)},",
+            "                   index=componentes).round(4))",
+            f"print(pd.DataFrame(modelo.components_[:{run['n_components']}].T, "
+            f"index={run['columns']!r}, columns={run['names']!r}).round(3))",
+            "plano = modelo.transform(X)",
+            plot[0],
+            "ax.scatter(plano[:, 0], plano[:, 1], s=12, alpha=0.7)",
+            *plot[1:],
+        ]
+    return [*_function(name, body), f"resultado = {name}(df.copy())", ""]
+
+
+def _cluster_summary(run: dict) -> str:
+    columns, results = ", ".join(run["columns"]), run.get("results")
+    if run["kind"] == "cluster":
+        text = f"{ALGORITHMS[run['algorithm']]['label']} sobre {columns} (escalado {run['scaler']})"
+        if results:
+            silhouette = results["silhouette"] if results["silhouette"] is not None else "N/A"
+            text += f": {results['clusters']} grupos, {results['noise']} filas de ruido, silhouette {silhouette}"
+        return text
+    text = f"PCA sobre {columns} (escalado {run['scaler']}), {run['n_components']} componentes"
+    if results:
+        text += f": explican {results['cumulative'][run['n_components'] - 1] * 100:.1f}% de la varianza"
+    return text
+
+
+def _cluster_section(df: pd.DataFrame, history: dict) -> dict:
+    runs = history.get("clusterings", [])
+    header = "# ── CLUSTERING Y PCA ──"
+    md: List[str] = []
+    code: List[str] = [header]
+
+    if not runs:
+        note = "Clustering y PCA: no aplicado en este dataset. Código de ejemplo sin resultados previos."
+        md, code = [f"> {note}\n"], [header, f"# {note}"]
+        runs = _suggest_cluster(df)
+
+    for index, run in enumerate(runs, 1):
+        summary = _text(_cluster_summary(run))
+        md.append(f"- {summary}\n")
+        code += [f"# {summary}", *_cluster_run_code(run, index)]
+    return {"title": _TITLES["cluster"], "md": md, "code": code}
+
+
 _CHART_LABELS = {chart["id"]: chart["label"] for chart in OPTIONS["charts"]}
 
 
@@ -594,6 +742,7 @@ def pipeline_blocks(df: pd.DataFrame, dataset_id: str, history: dict,
         "transform": lambda: _preparation_section("transform", df, dataset_id, history),
         "merge": lambda: _preparation_section("merge", df, dataset_id, history),
         "train": lambda: _training_section(df, history),
+        "cluster": lambda: _cluster_section(df, history),
         "chart": lambda: _chart_section(df, charts),
     }
     return {sec: build() for sec, build in builders.items() if sec in sections}

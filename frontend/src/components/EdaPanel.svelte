@@ -48,10 +48,18 @@
     categorical_stats: CategoricalStat[];
     distributions: Record<string, Distribution>;
     correlation: { columns: string[]; matrix: number[][] } | null;
-    sample_data: Record<string, any>[];
+    sample: SampleResult;
   }
 
   export let datasetId: string | null = null;
+  interface SampleResult {
+    size: number;
+    mode: string;
+    total: number;
+    rows: Record<string, any>[];
+  }
+
+  export let sampleConfig: any = null;
   export let apiBase = "http://127.0.0.1:8000";
 
   let eda: EdaData | null = null;
@@ -67,6 +75,52 @@
 
   $: if (datasetId) loadEda(datasetId);
 
+  let sampleSize = 15;
+  let sampleMode = "head";
+  let sampleLoading = false;
+  let sampleError = "";
+  let sampleTimer: ReturnType<typeof setTimeout>;
+
+  $: sampleLimit = sampleConfig?.max ?? 500;
+  $: sampleChoices = sampleConfig?.options ?? [];
+  $: sampleModes = sampleConfig?.modes ?? [];
+
+  function scheduleSample(): void {
+    clearTimeout(sampleTimer);
+    sampleTimer = setTimeout(fetchSample, 350);
+  }
+
+  function chooseSize(size: number): void {
+    sampleSize = size;
+    fetchSample();
+  }
+
+  function chooseMode(mode: string): void {
+    sampleMode = mode;
+    fetchSample();
+  }
+
+  async function fetchSample(): Promise<void> {
+    const size = Math.floor(Number(sampleSize));
+    if (!eda || !datasetId || !Number.isFinite(size)) return;
+    if (size < 1 || size > sampleLimit) {
+      sampleError = `Indica un valor entre 1 y ${sampleLimit}.`;
+      return;
+    }
+    sampleLoading = true;
+    sampleError = "";
+    try {
+      const res = await fetch(`${apiBase}/api/v1/eda/${datasetId}/sample?size=${size}&mode=${sampleMode}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail);
+      eda = { ...eda, sample: data };
+    } catch (e) {
+      sampleError = e instanceof Error ? e.message : String(e);
+    } finally {
+      sampleLoading = false;
+    }
+  }
+
   async function loadEda(id: string): Promise<void> {
     loading = true;
     error = "";
@@ -79,6 +133,9 @@
         throw new Error(d.detail);
       }
       eda = await res.json();
+      sampleSize = eda.sample.size;
+      sampleMode = eda.sample.mode;
+      sampleError = "";
     } catch (e) {
       error = String(e);
     } finally {
@@ -389,7 +446,30 @@
         {/if}
 
       {:else if activeSection === "sample"}
-        <h4 style="margin: 0 0 12px; font-size: 14px; color: #334155;">Muestra de datos (primeras 15 filas)</h4>
+        <div class="sample-toolbar">
+          <div class="sample-group">
+            <span class="sample-label">Filas</span>
+            {#each sampleChoices as n}
+              <button class="sample-chip" class:sample-chip-active={sampleSize === n}
+                on:click={() => chooseSize(n)}>{n}</button>
+            {/each}
+            <input class="sample-input" type="number" min="1" max={sampleLimit} step="1"
+              aria-label="Cantidad de filas de la muestra"
+              bind:value={sampleSize} on:input={scheduleSample} />
+          </div>
+          <div class="sample-group">
+            <span class="sample-label">Selección</span>
+            {#each sampleModes as m}
+              <button class="sample-chip" class:sample-chip-active={sampleMode === m.id}
+                on:click={() => chooseMode(m.id)}>{m.label}</button>
+            {/each}
+          </div>
+        </div>
+        <p class="sample-status" class:sample-status-error={!!sampleError}>
+          {#if sampleError}{sampleError}
+          {:else if sampleLoading}Actualizando muestra...
+          {:else}Mostrando {eda.sample.rows.length.toLocaleString()} de {eda.sample.total.toLocaleString()} filas.{/if}
+        </p>
         <div style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; overflow: auto;">
           <table style="border-collapse: collapse; font-size: 12px; white-space: nowrap;">
             <thead>
@@ -400,7 +480,7 @@
               </tr>
             </thead>
             <tbody>
-              {#each eda.sample_data as row, i}
+              {#each eda.sample.rows as row, i}
                 <tr style="background: {i % 2 === 0 ? 'white' : '#f8fafc'}; border-bottom: 1px solid #f1f5f9;">
                   {#each eda.columns as col}
                     <td style="padding: 7px 12px; color: #334155; max-width: 200px; overflow: hidden; text-overflow: ellipsis;" title={row[col]}>

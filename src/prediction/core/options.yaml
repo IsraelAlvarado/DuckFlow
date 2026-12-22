@@ -104,3 +104,71 @@ load:
   extensions: [.csv, .tsv, .txt]
   sniff_lines: 50
   defaults: {separator: auto, encoding: auto, decimal: auto, header: true, skip_rows: null}
+
+eda:
+  sample:
+    default: 15
+    options: [5, 10, 15, 25, 50, 100]
+    max: 500
+    modes:
+      - {id: head, label: Primeras}
+      - {id: tail, label: Últimas}
+      - {id: random, label: Aleatoria}
+    default_mode: head
+
+cluster:
+  seed: 42
+  min_columns: 2
+  min_rows: 10
+  suggest_columns: 6
+  max_plot_points: 2000
+  silhouette_sample: 5000
+  label_column: cluster
+  palette: ["#3b82f6", "#f97316", "#10b981", "#a855f7", "#ef4444", "#eab308", "#06b6d4", "#ec4899", "#84cc16", "#6366f1"]
+  noise_color: "#94a3b8"
+  silhouette_levels:
+    - {min: 0.5, label: Buena separación entre grupos, tone: good}
+    - {min: 0.25, label: Separación aceptable, tone: fair}
+    - {min: -1, label: Separación débil; conviene probar otros parámetros, tone: weak}
+  default_scaler: standard
+  scalers:
+    - {id: standard, label: "Estándar (media 0, desviación 1)", class: sklearn.preprocessing.StandardScaler}
+    - {id: minmax, label: Min-Max (0 a 1), class: sklearn.preprocessing.MinMaxScaler}
+    - {id: robust, label: Robusto (mediana y rango intercuartil), class: sklearn.preprocessing.RobustScaler}
+    - {id: none, label: Sin escalado, class: null}
+  k_range: {min: 2, max: 10}
+  evaluate_algorithm: kmeans
+  evaluate_param: n_clusters
+  algorithms:
+    kmeans:
+      label: K-Means
+      desc: Agrupa por cercanía a centros. Requiere indicar el número de grupos.
+      class: sklearn.cluster.KMeans
+      params:
+        n_clusters: {label: Número de grupos, type: int, default: 3, min: 2, max: 50}
+        n_init: {label: Reinicios, type: int, default: 10, min: 1, max: 100}
+        random_state: {label: Semilla, type: int, default: 42, min: 0}
+    dbscan:
+      label: DBSCAN
+      desc: Agrupa por densidad y detecta ruido. No requiere indicar el número de grupos.
+      class: sklearn.cluster.DBSCAN
+      max_rows: 100000
+      params:
+        eps: {label: Radio (eps), type: float, default: 0.5, min: 0.01, step: 0.05}
+        min_samples: {label: Mínimo de puntos, type: int, default: 5, min: 1, max: 1000}
+    agglomerative:
+      label: Jerárquico
+      desc: Une los puntos más cercanos de forma progresiva.
+      class: sklearn.cluster.AgglomerativeClustering
+      max_rows: 10000
+      params:
+        n_clusters: {label: Número de grupos, type: int, default: 3, min: 2, max: 50}
+        linkage: {label: Enlace, type: select, default: ward, options: [ward, complete, average, single]}
+  pca:
+    seed: 42
+    solver: full
+    prefix: PC
+    default_components: 2
+    max_components: 10
+    variance_target: 0.9
+    max_groups: 12

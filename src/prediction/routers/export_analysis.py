@@ -15,7 +15,7 @@ Body:
   sections : lista de secciones a incluir (todas por defecto)
              ["overview", "missing", "numeric", "categorical",
               "correlation", "distributions", "outliers", "normality",
-              "clean", "transform", "merge", "train", "chart"]
+              "clean", "transform", "merge", "train", "cluster", "chart"]
   charts   : lista de gráficos generados [{type, category, x, y}]
 """
 from __future__ import annotations
