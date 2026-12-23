@@ -192,3 +192,34 @@ predict:
     mae: MAE
     rmse: RMSE
     mape: MAPE (%)
+
+dashboard:
+  max_filter_options: 100
+  top_categories: 10
+  bins: 20
+  scatter_max_points: 2000
+  default_aggregation: count
+  default_period: M
+  max_widgets: 12
+  default_kpis: 3
+  date_detect: {sample: 200, min_ratio: 0.9, pattern: '^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}'}
+  default_charts: 3
+  aggregations:
+    - {id: count, label: Conteo}
+    - {id: sum, label: Suma}
+    - {id: mean, label: Promedio}
+    - {id: median, label: Mediana}
+    - {id: min, label: Mínimo}
+    - {id: max, label: Máximo}
+  periods:
+    - {id: D, label: Día, freq: D}
+    - {id: W, label: Semana, freq: W}
+    - {id: M, label: Mes, freq: M}
+    - {id: Y, label: Año, freq: Y}
+  kinds:
+    - {id: kpi, label: Indicador, span: 1, inputs: [value]}
+    - {id: bar, label: Barras, span: 1, inputs: [category, value]}
+    - {id: pie, label: Dona, span: 1, inputs: [category, value]}
+    - {id: histogram, label: Histograma, span: 1, inputs: [value]}
+    - {id: line, label: Tendencia, span: 1, inputs: [time, value]}
+    - {id: scatter, label: Dispersión, span: 1, inputs: [x, y]}

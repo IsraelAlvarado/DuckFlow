@@ -10,6 +10,7 @@
   import TrainPanel from './components/TrainPanel.svelte';
   import ClusterPanel from './components/ClusterPanel.svelte';
   import ModelsPanel from './components/ModelsPanel.svelte';
+  import DashboardPanel from './components/DashboardPanel.svelte';
   import Chart from './components/Chart.svelte';
   import type { EChartsOption } from 'echarts';
 
@@ -345,6 +346,7 @@
     { id: 'train',     label: 'Entrenar'   },
     { id: 'cluster',   label: 'Agrupar'    },
     { id: 'models',    label: 'Modelos'    },
+    { id: 'dashboard', label: 'Dashboard'  },
     { id: 'chart',     label: 'Gráficas'   },
     { id: 'kaggle',    label: 'Kaggle'     },
     { id: 'sql',       label: 'SQL'        },
@@ -505,6 +507,11 @@
           on:refresh={refreshDatasets}
           on:selectDataset={(e) => { selectDataset(e.detail.id); activeTab = 'eda'; }}
         />
+
+      {:else if activeTab === 'dashboard'}
+        <div class="scroll-panel">
+          <DashboardPanel {options} datasetId={selectedDatasetId} apiBase={API} />
+        </div>
 
       {:else if activeTab === 'chart'}
         <div class="scroll-panel">
