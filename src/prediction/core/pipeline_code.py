@@ -11,6 +11,7 @@ import pandas as pd
 
 from core.clustering import ALGORITHMS, CONFIG as CLUSTER, PCA_CONFIG, SCALERS, default_params, unique_name
 from core.config import OPTIONS
+from core.engine import is_supported_file
 from core.store import dataset_meta, list_meta, load_history, require_dataset
 
 PIPELINE_SECTIONS = ["clean", "transform", "merge", "train", "cluster", "chart"]
@@ -326,12 +327,15 @@ def _merge_example(df: pd.DataFrame, dataset_id: str) -> List[str]:
         shared = [c for c in meta["columns"] if c in df.columns]
         if meta["id"] == dataset_id or not shared:
             continue
+        history = load_history(meta["id"])
+        if not is_supported_file(history["source"]):
+            continue
         other = require_dataset(meta["id"])
         keys = [c for c in shared if df[c].dtype == other[c].dtype and other[c].is_unique]
         if not keys:
             continue
         script = _Script()
-        name = script.source(load_history(meta["id"]))
+        name = script.source(history)
         return [
             *script.functions,
             *_function("ejemplo_combinacion", [f"df = df.merge({name}(), how='left', on={keys[0]!r})"]),

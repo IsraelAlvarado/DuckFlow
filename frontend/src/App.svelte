@@ -9,6 +9,7 @@
   import SqlPanel from './components/SqlPanel.svelte';
   import TrainPanel from './components/TrainPanel.svelte';
   import ClusterPanel from './components/ClusterPanel.svelte';
+  import ModelsPanel from './components/ModelsPanel.svelte';
   import Chart from './components/Chart.svelte';
   import type { EChartsOption } from 'echarts';
 
@@ -343,6 +344,7 @@
     { id: 'merge',     label: 'Combinar'   },
     { id: 'train',     label: 'Entrenar'   },
     { id: 'cluster',   label: 'Agrupar'    },
+    { id: 'models',    label: 'Modelos'    },
     { id: 'chart',     label: 'Gráficas'   },
     { id: 'kaggle',    label: 'Kaggle'     },
     { id: 'sql',       label: 'SQL'        },
@@ -479,6 +481,16 @@
         <TrainPanel
           datasetId={selectedDatasetId}
           datasetMeta={selectedMeta}
+          apiBase={API}
+          on:refresh={refreshDatasets}
+          on:openModels={() => (activeTab = 'models')}
+          on:selectDataset={(e) => { selectDataset(e.detail.id); activeTab = 'eda'; }}
+        />
+
+      {:else if activeTab === 'models'}
+        <ModelsPanel
+          {options}
+          {datasets}
           apiBase={API}
           on:refresh={refreshDatasets}
           on:selectDataset={(e) => { selectDataset(e.detail.id); activeTab = 'eda'; }}

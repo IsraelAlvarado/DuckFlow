@@ -84,6 +84,29 @@
 
   const dispatch = createEventDispatcher();
 
+  let savingModel = '';
+  let savedModel: any = null;
+  let saveModelError = '';
+
+  async function saveModel(modelId: string): Promise<void> {
+    savingModel = modelId;
+    saveModelError = '';
+    try {
+      const res = await fetch(`${apiBase}/api/v1/models`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dataset_id: datasetId, model: modelId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : `Error ${res.status}`);
+      savedModel = data;
+    } catch (e) {
+      saveModelError = e instanceof Error ? e.message : String(e);
+    } finally {
+      savingModel = '';
+    }
+  }
+
   // ── Config state ──
   let target        = '';
   let task          = 'classification';
@@ -181,7 +204,7 @@
 
   async function runTraining(): Promise<void> {
     if (!datasetId || !target) return;
-    loading = true; error = ''; result = null; shapData = null;
+    loading = true; error = ''; result = null; shapData = null; savedModel = null; saveModelError = '';
     try {
       const res = await fetch(`${apiBase}/api/v1/train/${datasetId}`, {
         method: 'POST',
@@ -743,6 +766,7 @@
                 {#each activeMetrics as m}
                   <th>{METRIC_LABELS[m] ?? m}</th>
                 {/each}
+                <th></th>
               </tr>
             </thead>
             <tbody>
@@ -759,11 +783,26 @@
                       {['mae','rmse','mape'].includes(m) ? fmt(row[m], 2) : fmtPct(row[m])}
                     </td>
                   {/each}
+                  <td>
+                    <button class="tiny-btn" disabled={!!savingModel}
+                      on:click={() => saveModel(row.model)}>
+                      {savingModel === row.model ? 'Guardando...' : 'Guardar modelo'}
+                    </button>
+                  </td>
                 </tr>
               {/each}
             </tbody>
           </table>
         </div>
+        {#if saveModelError}
+          <div class="alert-error" role="alert">{saveModelError}</div>
+        {/if}
+        {#if savedModel}
+          <div class="success-box">
+            Modelo guardado como <strong>{savedModel.name}</strong>. Ya puedes usarlo con datos nuevos.
+            <button class="link-btn" on:click={() => dispatch('openModels')}>Ir a Modelos</button>
+          </div>
+        {/if}
         {#if result.predictions_dataset_id}
           <div class="success-box">
             Predicciones guardadas como nuevo dataset.

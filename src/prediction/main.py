@@ -23,6 +23,7 @@ from core.store import load_all
 from routers import (
     clean,
     cluster,
+    models,
     datasets,
     eda,
     export_analysis,
@@ -67,6 +68,7 @@ app.include_router(stats.router,           prefix=PREFIX)
 app.include_router(kaggle.router,          prefix=PREFIX)
 app.include_router(export_analysis.router, prefix=PREFIX)
 app.include_router(cluster.router,         prefix=PREFIX)
+app.include_router(models.router,          prefix=PREFIX)
 app.include_router(train.router,           prefix=PREFIX)  # train al final por /train/models
 
 

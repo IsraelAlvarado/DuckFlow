@@ -38,6 +38,7 @@ import pandas as pd
 from fastapi import APIRouter, HTTPException
 
 from core.config import load_config
+from core.model_store import build_schema
 from core.store import (
     dataset_meta,
     load_history,
@@ -264,7 +265,8 @@ def _prepare_data(df: pd.DataFrame, target: str, task: str,
 
     X = pd.get_dummies(X_raw, drop_first=True)
     X = X.dropna(axis=1, how="all")
-    X = X.fillna(X.median(numeric_only=True))
+    medians = X.median(numeric_only=True)
+    X = X.fillna(medians)
     zero_var = X.columns[X.std() == 0].tolist()
     if zero_var:
         X = X.drop(columns=zero_var)
@@ -295,7 +297,8 @@ def _prepare_data(df: pd.DataFrame, target: str, task: str,
         X_train = scaler.fit_transform(X_train)
         X_test  = scaler.transform(X_test)
 
-    return X_train, X_test, y_train, y_test, feature_names, le, classes, scaler, df.iloc[test_positions]
+    schema = build_schema(X_raw, feature_names, medians)
+    return X_train, X_test, y_train, y_test, feature_names, le, classes, scaler, df.iloc[test_positions], schema
 
 
 
@@ -510,7 +513,7 @@ async def train_models(dataset_id: str, body: dict):
     if target not in df.columns:
         raise HTTPException(400, f"Columna objetivo '{target}' no encontrada.")
 
-    X_train, X_test, y_train, y_test, feature_names, le, classes, scaler, test_rows = _prepare_data(
+    X_train, X_test, y_train, y_test, feature_names, le, classes, scaler, test_rows, schema = _prepare_data(
         df, target, task, test_size, random_state, scale,
         sample_size=int(sample_size) if sample_size else None,
     )
@@ -569,6 +572,7 @@ async def train_models(dataset_id: str, body: dict):
     _training_cache[dataset_id] = {
         "models":        {k: dict(v) for k, v in results.items() if "_model_object" in v},
         "feature_names": feature_names,
+        "schema":        schema,
         "task":          task,
         "target":        target,
         "test_size":     test_size,
@@ -700,7 +704,7 @@ async def compute_shap(dataset_id: str, body: dict):
         except ImportError:
             raise HTTPException(503, "scikit-learn no instalado.")
 
-        X_train, X_test_raw, y_train, y_test, feature_names, le, classes, scaler, _ = _prepare_data(
+        X_train, X_test_raw, y_train, y_test, feature_names, le, classes, scaler, _, _ = _prepare_data(
             df, target, task, test_size, random_state, scale,
             sample_size=None,
         )

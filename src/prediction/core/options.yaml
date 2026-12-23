@@ -172,3 +172,23 @@ cluster:
     max_components: 10
     variance_target: 0.9
     max_groups: 12
+
+predict:
+  prediction_column: prediction
+  probability_prefix: prob_
+  preview_rows: 50
+  max_rows: 200000
+  max_category_options: 60
+  metric_keys: [accuracy, f1, precision, recall, roc_auc, cv_mean, r2, mae, rmse, mape]
+  percent_metrics: [accuracy, f1, precision, recall, roc_auc, cv_mean, r2]
+  metric_labels:
+    accuracy: Accuracy
+    f1: F1 (pond.)
+    precision: Precision
+    recall: Recall
+    roc_auc: ROC-AUC
+    cv_mean: CV Media
+    r2: R²
+    mae: MAE
+    rmse: RMSE
+    mape: MAPE (%)
