@@ -70,6 +70,14 @@ async def status():
     return ai.status()
 
 
+@router.get("/assistant/models")
+async def models():
+    try:
+        return {"models": await run_in_threadpool(ai.list_models)}
+    except ai.AIError as exc:
+        raise HTTPException(502, str(exc))
+
+
 @router.post("/assistant/{dataset_id}/ask")
 async def ask(dataset_id: str, body: Dict[str, Any]):
     question = str(body.get("question", "")).strip()

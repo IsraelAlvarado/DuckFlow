@@ -134,7 +134,9 @@ ai:
   temperature: 0.2
   providers:
     gemini:
-      model: gemini-2.5-flash
+      model: gemini-flash-latest
+      model_env: GEMINI_MODEL
+      models_endpoint: https://generativelanguage.googleapis.com/v1beta/models
       endpoint: "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
       key_env: GEMINI_API_KEY
       key_header: x-goog-api-key

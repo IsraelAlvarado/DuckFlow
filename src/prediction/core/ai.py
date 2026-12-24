@@ -23,7 +23,8 @@ def provider() -> Dict[str, Any]:
     spec = CONFIG["providers"].get(name)
     if not spec:
         raise AIError(f"Proveedor de IA no configurado: {name}.")
-    return {"name": name, **spec}
+    model = os.getenv(spec.get("model_env", "")) or spec["model"]
+    return {"name": name, **spec, "model": model}
 
 
 def status() -> Dict[str, Any]:
@@ -38,6 +39,34 @@ def _throttle() -> None:
     if len(_CALLS) >= CONFIG["max_calls_per_minute"]:
         raise AIError("Se alcanzó el límite de consultas por minuto. Intenta de nuevo en unos segundos.")
     _CALLS.append(now)
+
+
+def _http_message(exc: urllib.error.HTTPError, spec: Dict[str, Any]) -> str:
+    try:
+        detail = json.load(exc)["error"]["message"]
+    except (ValueError, KeyError, TypeError):
+        detail = ""
+    message = f"El proveedor de IA respondió con el error {exc.code} (modelo: {spec['model']})."
+    return f"{message} {detail[:300]}".strip()
+
+
+def list_models() -> list:
+    spec = provider()
+    key = os.getenv(spec["key_env"])
+    if not key:
+        raise AIError(f"Falta la variable de entorno {spec['key_env']}.")
+    request = urllib.request.Request(f"{spec['models_endpoint']}?pageSize=200", headers={spec["key_header"]: key})
+    try:
+        with urllib.request.urlopen(request, timeout=CONFIG["timeout"]) as response:
+            data = json.load(response)
+    except urllib.error.HTTPError as exc:
+        raise AIError(_http_message(exc, spec)) from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise AIError(f"No se pudo conectar con el proveedor de IA: {getattr(exc, 'reason', exc)}.") from exc
+    return sorted(
+        m["name"].removeprefix("models/") for m in data.get("models", [])
+        if "generateContent" in m.get("supportedGenerationMethods", [])
+    )
 
 
 def _gemini(spec: Dict[str, Any], key: str, system: str, user: str) -> str:
@@ -59,7 +88,7 @@ def _gemini(spec: Dict[str, Any], key: str, system: str, user: str) -> str:
         with urllib.request.urlopen(request, timeout=CONFIG["timeout"]) as response:
             data = json.load(response)
     except urllib.error.HTTPError as exc:
-        raise AIError(f"El proveedor de IA respondió con el error {exc.code}.") from exc
+        raise AIError(_http_message(exc, spec)) from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise AIError(f"No se pudo conectar con el proveedor de IA: {getattr(exc, 'reason', exc)}.") from exc
     try:
