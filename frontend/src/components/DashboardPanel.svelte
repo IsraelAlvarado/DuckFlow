@@ -1,5 +1,6 @@
 <script lang="ts">
   import './styles/DashboardPanel.css';
+  import * as echarts from 'echarts';
   import Chart from './Chart.svelte';
 
   export let options: any = null;
@@ -23,7 +24,10 @@
   let loadedFor: string | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let counter = 0;
-  const inputLabels: Record<string, string> = { category: 'Categoría', value: 'Valor', time: 'Fecha', x: 'Eje X', y: 'Eje Y' };
+  const inputLabels: Record<string, string> = { category: 'Categoría', value: 'Valor', time: 'Fecha', x: 'Eje X', y: 'Eje Y', lat: 'Latitud', lon: 'Longitud', size: 'Tamaño (opcional)', country: 'País' };
+  const MAP_NAME = 'duckflow-world';
+  let mapReady = false;
+  let mapError = '';
 
   $: cfg = options?.dashboard ?? null;
   $: kinds = (cfg?.kinds ?? []) as any[];
@@ -33,6 +37,7 @@
   $: if (cfg && datasetId && datasetId !== loadedFor) loadSchema(datasetId);
   $: if (!datasetId) { schema = null; widgets = []; filters = []; results = {}; loadedFor = null; }
   $: availableFilters = (schema?.filters ?? []).filter((f: any) => !filters.some((a) => a.column === f.column));
+  $: if (cfg && !mapReady && !mapError && widgets.some((w) => w.kind.startsWith('map_'))) loadMap();
   $: activeCount = filters.filter(isActive).length;
 
   async function request(path: string, init?: RequestInit): Promise<any> {
@@ -41,6 +46,22 @@
     try { data = await res.json(); } catch { /* sin cuerpo JSON */ }
     if (!res.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : `El servidor respondió con el error ${res.status}.`);
     return data;
+  }
+
+  async function loadMap(): Promise<void> {
+    mapError = '';
+    try {
+      const res = await fetch(cfg.geo.map_url);
+      if (!res.ok) throw new Error(`No se pudo cargar el mapa (${res.status}).`);
+      echarts.registerMap(MAP_NAME, await res.json());
+      mapReady = true;
+    } catch (e) {
+      mapError = e instanceof Error ? e.message : String(e);
+    }
+  }
+
+  function groupOf(input: string): string {
+    return input === 'category' || input === 'country' ? 'category' : input === 'time' ? 'time' : 'numeric';
   }
 
   function withId(w: Widget): Widget {
@@ -142,6 +163,10 @@
     const w: Widget = { kind, agg: cfg.default_aggregation, period: cfg.default_period };
     for (const input of spec.inputs) {
       if (input === 'category') w.category = c.category[0];
+      if (input === 'country') w.country = schema.geo.country ?? c.category[0];
+      if (input === 'lat') w.lat = schema.geo.lat ?? c.numeric[0];
+      if (input === 'lon') w.lon = schema.geo.lon ?? c.numeric[1] ?? c.numeric[0];
+      if (input === 'size') w.size = '';
       if (input === 'time') w.time = c.time[0];
       if (input === 'value') w.value = c.numeric[0];
       if (input === 'x') w.x = c.numeric[0];
@@ -152,7 +177,10 @@
 
   function supported(kind: any, c: any): boolean {
     if (!c) return false;
-    return kind.inputs.every((i: string) => i === 'category' ? c.category.length : i === 'time' ? c.time.length : c.numeric.length);
+    const needed = kind.inputs.filter((i: string) => i !== 'size');
+    const numeric = needed.filter((i: string) => groupOf(i) === 'numeric').length;
+    return needed.every((i: string) => groupOf(i) === 'category' ? c.category.length : groupOf(i) === 'time' ? c.time.length : true)
+      && c.numeric.length >= (['lat', 'lon'].some((i) => needed.includes(i)) ? 2 : Math.min(numeric, 1));
   }
 
   function addWidget(): void {
@@ -188,8 +216,32 @@
       case 'pie': return `${measure} por ${w.category}`;
       case 'histogram': return `Distribución de ${w.value}`;
       case 'line': return `${measure} por ${per.find((p) => p.id === w.period)?.label.toLowerCase() ?? ''}`;
+      case 'map_points': return `Ubicaciones (${w.lat}, ${w.lon})`;
+      case 'map_country': return `${measure} por país`;
       default: return `${w.y} vs ${w.x}`;
     }
+  }
+
+  const baseGeo = { map: MAP_NAME, roam: true, itemStyle: { areaColor: '#f1f5f9', borderColor: '#cbd5e1' }, emphasis: { disabled: true } };
+
+  function mapPoints(r: any): any {
+    const base = cfg.geo.point_size;
+    const span = (r.max ?? 0) - (r.min ?? 0);
+    const scale = (v: number[]) => (r.size && span > 0 ? base + ((v[2] - r.min) / span) * base * 3 : base);
+    return {
+      tooltip: { trigger: 'item', confine: true, formatter: (p: any) => `${r.lat}: ${p.value[1]}<br/>${r.lon}: ${p.value[0]}${r.size ? `<br/>${r.size}: ${fmt(p.value[2])}` : ''}` },
+      geo: baseGeo,
+      series: [{ type: 'scatter', coordinateSystem: 'geo', data: r.points, symbolSize: scale, itemStyle: { opacity: 0.7 } }],
+    };
+  }
+
+  function mapCountry(r: any): any {
+    const values = r.data.map((d: any) => d.value);
+    return {
+      tooltip: { trigger: 'item', confine: true, formatter: (p: any) => `${r.labels[p.name] ?? p.name}: ${fmt(p.value)}` },
+      visualMap: { min: Math.min(...values, 0), max: Math.max(...values, 1), calculable: true, orient: 'horizontal', left: 'center', bottom: 0, inRange: { color: cfg.geo.colors } },
+      series: [{ type: 'map', map: MAP_NAME, roam: true, data: r.data, itemStyle: { areaColor: '#f1f5f9', borderColor: '#cbd5e1' }, emphasis: { label: { show: false } } }],
+    };
   }
 
   function chartOptions(w: Widget, r: any): any {
@@ -202,6 +254,8 @@
       return { grid, tooltip: tip, xAxis: { type: 'category', data: labels, axisLabel: { hideOverlap: true } }, yAxis: { type: 'value' }, series: [{ type: 'bar', data: r.counts, barCategoryGap: '8%' }] };
     }
     if (w.kind === 'line') return { grid, tooltip: tip, xAxis: { type: 'category', data: r.labels }, yAxis: { type: 'value' }, series: [{ type: 'line', data: r.values, smooth: true, areaStyle: { opacity: 0.15 } }] };
+    if (w.kind === 'map_points') return mapPoints(r);
+    if (w.kind === 'map_country') return mapCountry(r);
     return { grid, tooltip: { trigger: 'item', confine: true }, xAxis: { type: 'value', name: r.x, scale: true }, yAxis: { type: 'value', name: r.y, scale: true }, series: [{ type: 'scatter', data: r.points, symbolSize: 6 }] };
   }
 </script>
@@ -284,11 +338,12 @@
                 <label>
                   <span>{inputLabels[input]}</span>
                   <select value={w[input]} on:change={(e) => setWidget(w.id, input, e.currentTarget.value)}>
-                    {#each schema.columns[input === 'category' ? 'category' : input === 'time' ? 'time' : 'numeric'] as c}<option value={c}>{c}</option>{/each}
+                    {#if input === 'size'}<option value="">Ninguno</option>{/if}
+                    {#each schema.columns[groupOf(input)] as c}<option value={c}>{c}</option>{/each}
                   </select>
                 </label>
               {/each}
-              {#if ['kpi', 'bar', 'pie', 'line'].includes(w.kind)}
+              {#if ['kpi', 'bar', 'pie', 'line', 'map_country'].includes(w.kind)}
                 <label>
                   <span>Medida</span>
                   <select value={w.agg} on:change={(e) => setWidget(w.id, 'agg', e.currentTarget.value)}>
@@ -310,10 +365,16 @@
             <div class="db-empty">Sin datos</div>
           {:else if w.kind === 'kpi'}
             <div class="db-kpi">{fmt(r.value)}</div>
-          {:else if (r.labels ?? r.counts ?? r.points ?? []).length === 0}
+          {:else if (r.labels ?? r.counts ?? r.points ?? r.data ?? []).length === 0}
             <div class="db-empty">Sin datos con los filtros actuales</div>
+          {:else if w.kind.startsWith('map_') && !mapReady}
+            <div class="db-empty">{mapError || 'Cargando mapa...'}</div>
           {:else}
-            <div class="db-chart"><Chart options={chartOptions(w, r)} /></div>
+            <div class="db-chart" class:db-chart-map={w.kind.startsWith('map_')}><Chart options={chartOptions(w, r)} /></div>
+            {#if r.unmatched_total}
+              <p class="db-note">Sin reconocer ({r.unmatched_total}): {r.unmatched.join(', ')}{r.unmatched_total > r.unmatched.length ? '...' : ''}</p>
+            {/if}
+            {#if r.skipped}<p class="db-note">{r.skipped} fila(s) omitidas por coordenadas vacías o fuera de rango.</p>{/if}
           {/if}
         </article>
       {/each}

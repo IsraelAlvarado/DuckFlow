@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 from fastapi import APIRouter, HTTPException
 
+from core import geo
 from core.config import OPTIONS
 from core.store import require_dataset
 
@@ -25,6 +26,7 @@ CONFIG = OPTIONS["dashboard"]
 AGGREGATIONS = {a["id"]: a for a in CONFIG["aggregations"]}
 PERIODS = {p["id"]: p for p in CONFIG["periods"]}
 KINDS = {k["id"]: k for k in CONFIG["kinds"]}
+GEO = CONFIG["geo"]
 
 
 def _num(value) -> float | None:
@@ -143,7 +145,54 @@ def _scatter(df, w, groups):
     return {"points": [[_num(a), _num(b)] for a, b in frame.itertuples(index=False)], "x": x, "y": y, "total": int(len(df))}
 
 
-BUILDERS = {"kpi": _kpi, "bar": _categories, "pie": _categories, "histogram": _histogram, "line": _line, "scatter": _scatter}
+def _find(columns: List[str], names: List[str]) -> str | None:
+    wanted = [n.lower() for n in names]
+    for column in columns:
+        if str(column).lower() in wanted:
+            return column
+    return None
+
+
+def _geo_columns(groups: Dict[str, List[str]]) -> Dict[str, str | None]:
+    return {
+        "lat": _find(groups["numeric"], GEO["lat_names"]),
+        "lon": _find(groups["numeric"], GEO["lon_names"]),
+        "country": _find(groups["category"], GEO["country_names"]),
+    }
+
+
+def _map_points(df, w, groups):
+    lat = _require(df, w.get("lat"), ["numeric"], groups)
+    lon = _require(df, w.get("lon"), ["numeric"], groups)
+    size = _require(df, w["size"], ["numeric"], groups) if w.get("size") else None
+    frame = df[[c for c in dict.fromkeys([lat, lon, size]) if c]].dropna(subset=[lat, lon])
+    valid = frame[lat].between(-90, 90) & frame[lon].between(-180, 180)
+    frame = frame[valid]
+    skipped = int(len(df) - len(frame))
+    if len(frame) > GEO["max_points"]:
+        frame = frame.sample(GEO["max_points"], random_state=0)
+    values = frame[size] if size else pd.Series(1, index=frame.index)
+    points = [[_num(a), _num(b), _num(c)] for a, b, c in zip(frame[lon], frame[lat], values)]
+    return {"points": points, "lat": lat, "lon": lon, "size": size, "skipped": skipped,
+            "min": _num(values.min()) if len(values) else None, "max": _num(values.max()) if len(values) else None}
+
+
+def _map_country(df, w, groups):
+    column = _require(df, w.get("country"), ["category"], groups)
+    agg = w.get("agg", CONFIG["default_aggregation"])
+    value = _require(df, w["value"], ["numeric"], groups) if agg != "count" else None
+    iso, unmatched = geo.resolve(df[column])
+    series = _aggregate(df.assign(_iso=iso).dropna(subset=["_iso"]), "_iso", value, agg)
+    return {
+        "data": [{"name": k, "value": _num(v)} for k, v in series.items()],
+        "labels": {k: geo.label(k) for k in series.index},
+        "unmatched": unmatched[: GEO["max_unmatched"]],
+        "unmatched_total": len(unmatched),
+        "agg": agg, "country": column, "value": value,
+    }
+
+
+BUILDERS = {"map_points": _map_points, "map_country": _map_country, "kpi": _kpi, "bar": _categories, "pie": _categories, "histogram": _histogram, "line": _line, "scatter": _scatter}
 
 
 def _filter_meta(df: pd.DataFrame, groups: Dict[str, List[str]]) -> List[dict]:
@@ -166,6 +215,8 @@ def _filter_meta(df: pd.DataFrame, groups: Dict[str, List[str]]) -> List[dict]:
 
 
 def _suggested(groups: Dict[str, List[str]]) -> List[dict]:
+    found = _geo_columns(groups)
+    groups = {**groups, "numeric": [c for c in groups["numeric"] if c not in (found["lat"], found["lon"])]}
     widgets: List[dict] = [{"kind": "kpi", "agg": "count"}]
     for column in groups["numeric"][: max(CONFIG["default_kpis"] - 1, 0)]:
         widgets.append({"kind": "kpi", "value": column, "agg": "mean"})
@@ -180,14 +231,19 @@ def _suggested(groups: Dict[str, List[str]]) -> List[dict]:
         charts.append({"kind": "pie", "category": groups["category"][1], "agg": "count"})
     if len(groups["numeric"]) > 1:
         charts.append({"kind": "scatter", "x": groups["numeric"][0], "y": groups["numeric"][1]})
-    return widgets + charts[: CONFIG["default_charts"]]
+    charts = charts[: CONFIG["default_charts"]]
+    if found["lat"] and found["lon"]:
+        charts.append({"kind": "map_points", "lat": found["lat"], "lon": found["lon"]})
+    if found["country"]:
+        charts.append({"kind": "map_country", "country": found["country"], "agg": "count"})
+    return widgets + charts
 
 
 @router.get("/dashboard/{dataset_id}/schema")
 async def schema(dataset_id: str):
     df = _as_dates(require_dataset(dataset_id))
     groups = _columns(df)
-    return {"columns": groups, "filters": _filter_meta(df, groups), "suggested": _suggested(groups), "total": int(len(df))}
+    return {"columns": groups, "filters": _filter_meta(df, groups), "suggested": _suggested(groups), "geo": _geo_columns(groups), "total": int(len(df))}
 
 
 @router.post("/dashboard/{dataset_id}/query")

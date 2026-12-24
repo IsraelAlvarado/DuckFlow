@@ -40,3 +40,6 @@
   .db-card { grid-column: auto; }
   .db-filters-actions { margin-left: 0; width: 100%; }
 }
+
+.db-chart-map { height: 340px; }
+.db-note { margin: 0; font-size: 12px; color: #64748b; overflow-wrap: anywhere; }

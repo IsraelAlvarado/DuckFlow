@@ -220,6 +220,15 @@ dashboard:
   default_kpis: 3
   date_detect: {sample: 200, min_ratio: 0.9, pattern: '^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}'}
   default_charts: 3
+  geo:
+    map_url: /geo/world.json
+    lat_names: [lat, latitude, latitud]
+    lon_names: [lon, lng, long, longitude, longitud]
+    country_names: [country, pais, país, nation, nacion, nación, country_code, iso3, iso2]
+    max_points: 3000
+    max_unmatched: 10
+    point_size: 6
+    colors: ["#dbeafe", "#1d4ed8"]
   aggregations:
     - {id: count, label: Conteo}
     - {id: sum, label: Suma}
@@ -239,3 +248,5 @@ dashboard:
     - {id: histogram, label: Histograma, span: 1, inputs: [value]}
     - {id: line, label: Tendencia, span: 1, inputs: [time, value]}
     - {id: scatter, label: Dispersión, span: 1, inputs: [x, y]}
+    - {id: map_points, label: Mapa de puntos, span: 2, inputs: [lat, lon, size]}
+    - {id: map_country, label: Mapa por país, span: 2, inputs: [country, value]}
