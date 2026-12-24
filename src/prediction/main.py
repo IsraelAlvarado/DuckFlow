@@ -24,6 +24,7 @@ from routers import (
     clean,
     cluster,
     dashboard,
+    assistant,
     models,
     datasets,
     eda,
@@ -70,6 +71,7 @@ app.include_router(kaggle.router,          prefix=PREFIX)
 app.include_router(export_analysis.router, prefix=PREFIX)
 app.include_router(cluster.router,         prefix=PREFIX)
 app.include_router(dashboard.router,       prefix=PREFIX)
+app.include_router(assistant.router,       prefix=PREFIX)
 app.include_router(models.router,          prefix=PREFIX)
 app.include_router(train.router,           prefix=PREFIX)  # train al final por /train/models
 

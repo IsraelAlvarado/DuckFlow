@@ -24,6 +24,10 @@
   let loadedFor: string | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let counter = 0;
+  let ai: any = null;
+  let question = '';
+  let asking = false;
+  let answer = '';
   const inputLabels: Record<string, string> = { category: 'Categoría', value: 'Valor', time: 'Fecha', x: 'Eje X', y: 'Eje Y', lat: 'Latitud', lon: 'Longitud', size: 'Tamaño (opcional)', country: 'País' };
   const MAP_NAME = 'duckflow-world';
   let mapReady = false;
@@ -67,6 +71,44 @@
   function withId(w: Widget): Widget {
     counter += 1;
     return { ...w, id: `w${counter}` };
+  }
+
+  async function loadAi(): Promise<void> {
+    try { ai = await request('assistant/status'); } catch { ai = null; }
+  }
+
+  $: if (cfg && !ai) loadAi();
+
+  function toFilter(spec: any): Filter | null {
+    const meta = schema.filters.find((f: any) => f.column === spec.column);
+    if (!meta) return null;
+    if (meta.type === 'category') return { ...meta, values: (spec.values ?? []).map(String) };
+    if (meta.type === 'numeric') return { ...meta, min: spec.min ?? '', max: spec.max ?? '' };
+    return { ...meta, start: spec.start ?? '', end: spec.end ?? '' };
+  }
+
+  async function ask(): Promise<void> {
+    if (!question.trim() || !datasetId) return;
+    asking = true;
+    error = '';
+    answer = '';
+    try {
+      const data = await request(`assistant/${datasetId}/ask`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question }),
+      });
+      answer = data.answer;
+      filters = data.filters.map(toFilter).filter(Boolean);
+      const room = cfg.max_widgets - widgets.length;
+      widgets = [...widgets, ...data.widgets.slice(0, Math.max(room, 0)).map((w: Widget) => withId({ period: cfg.default_period, ...w }))];
+      question = '';
+      await runQuery();
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    } finally {
+      asking = false;
+    }
   }
 
   async function loadSchema(id: string): Promise<void> {
@@ -267,6 +309,18 @@
     <div class="empty-panel"><p>Cargando configuración...</p></div>
   {:else}
     {#if error}<div class="db-error" role="alert">{error}</div>{/if}
+
+    <section class="db-assistant">
+      {#if ai?.enabled}
+        <form class="db-ask" on:submit|preventDefault={ask}>
+          <input type="text" bind:value={question} maxlength={500} placeholder="Pregunta sobre tus datos, por ejemplo: ventas del norte por producto" aria-label="Pregunta al asistente" disabled={asking} />
+          <button class="db-ask-btn" type="submit" disabled={asking || !question.trim()}>{asking ? 'Consultando...' : 'Preguntar'}</button>
+        </form>
+        {#if answer}<p class="db-answer">{answer}</p>{/if}
+      {:else if ai}
+        <p class="db-note">Asistente de IA desactivado. Define la variable de entorno {ai.key_env} en el servidor para activarlo ({ai.provider}, {ai.model}).</p>
+      {/if}
+    </section>
 
     <section class="db-filters">
       <div class="db-filters-head">
