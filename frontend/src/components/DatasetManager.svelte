@@ -1,5 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
+  import { t } from '../lib/i18n';
   import './styles/DatasetManager.css';
 
   interface Dataset {
@@ -258,13 +259,13 @@
 <aside class="sidebar">
   <!-- Header -->
   <div class="sidebar-header">
-    <h2 class="sidebar-title">Data Analyzer</h2>
-    <p class="sidebar-subtitle">v2.0 — multi-dataset</p>
+    <h2 class="sidebar-title">{$t('ds.title')}</h2>
+    <p class="sidebar-subtitle">{$t('ds.subtitle')}</p>
   </div>
 
   {#if load}
     <div class="sidebar-section">
-      <p class="section-label">Motor de lectura</p>
+      <p class="section-label">{$t('ds.engine')}</p>
       <div class="engine-toggle">
         {#each engines as opt}
           <button
@@ -280,124 +281,120 @@
       <p class="engine-desc">{engines.find((o) => o.id === engine)?.desc ?? ''}</p>
 
       <details class="read-options">
-        <summary>Opciones de lectura</summary>
-        <p class="field-hint">
-          Por defecto todo se detecta automáticamente. Cambia estos valores solo si un archivo no se lee bien.
-        </p>
+        <summary>{$t('ds.readOptions')}</summary>
+        <p class="field-hint">{$t('ds.readHint')}</p>
         <label class="opt-field">
-          <span>Separador de columnas</span>
+          <span>{$t('ds.separator')}</span>
           <select class="opt-control" bind:value={separator}>
             {#each load.separators as o}<option value={o.id}>{o.label}</option>{/each}
           </select>
         </label>
         <label class="opt-field">
-          <span>Codificación</span>
+          <span>{$t('ds.encoding')}</span>
           <select class="opt-control" bind:value={encoding}>
             {#each load.encodings as o}<option value={o.id}>{o.label}</option>{/each}
           </select>
         </label>
         <label class="opt-field">
-          <span>Separador decimal</span>
+          <span>{$t('ds.decimal')}</span>
           <select class="opt-control" bind:value={decimal}>
             {#each load.decimals as o}<option value={o.id}>{o.label}</option>{/each}
           </select>
         </label>
         <label class="opt-field">
-          <span>Filas a omitir al inicio</span>
-          <input class="opt-control" type="number" min="0" step="1" placeholder="Automático"
+          <span>{$t('ds.skipRows')}</span>
+          <input class="opt-control" type="number" min="0" step="1" placeholder={$t('ds.auto')}
             bind:value={skipRows} />
         </label>
         <label class="opt-check">
           <input type="checkbox" bind:checked={header} />
-          La primera fila es la cabecera
+          {$t('ds.headerRow')}
         </label>
-        <p class="field-hint">
-          Desmárcala si el archivo trae solo datos: las columnas se llamarán col_1, col_2, etc.
-        </p>
+        <p class="field-hint">{$t('ds.headerHint')}</p>
       </details>
     </div>
   {/if}
 
   <!-- Upload CSV -->
   <div class="sidebar-section">
-    <p class="section-label">Cargar archivos de datos</p>
+    <p class="section-label">{$t('ds.loadFiles')}</p>
     <input type="file" {accept} multiple bind:this={csvInput}
       on:change={uploadCsvs} class="hidden-input" id="csv-upload" />
     <label for="csv-upload" class="upload-btn upload-btn-blue">
-      {loadingCsv ? 'Cargando...' : '+ Seleccionar archivos'}
+      {loadingCsv ? $t('ds.loading') : $t('ds.selectFiles')}
     </label>
-    <p class="field-hint">Formatos: {formatList}</p>
+    <p class="field-hint">{$t('ds.formats', { list: formatList })}</p>
   </div>
 
   {#if remote}
     <div class="sidebar-section">
-      <p class="section-label">Cargar desde URL / API</p>
+      <p class="section-label">{$t('ds.loadUrl')}</p>
       <input class="opt-control" type="url" placeholder="https://..." bind:value={remoteUrl} aria-label="URL" />
       <details class="read-options">
-        <summary>Opciones de la solicitud</summary>
+        <summary>{$t('ds.requestOptions')}</summary>
         <label class="opt-field">
-          <span>Método</span>
+          <span>{$t('ds.method')}</span>
           <select class="opt-control" bind:value={remoteMethod}>
             {#each remote.methods as m}<option value={m}>{m}</option>{/each}
           </select>
         </label>
         <label class="opt-field">
-          <span>Formato de respuesta</span>
+          <span>{$t('ds.responseFormat')}</span>
           <select class="opt-control" bind:value={remoteFormat}>
             {#each remote.formats as f}<option value={f.id}>{f.label}</option>{/each}
           </select>
         </label>
         {#if remoteFormat !== 'csv'}
           <label class="opt-field">
-            <span>Ruta de los registros (JSON)</span>
-            <input class="opt-control" type="text" placeholder={`Automática, ej. ${remote.json_path_hint}`} bind:value={remotePath} />
+            <span>{$t('ds.jsonPath')}</span>
+            <input class="opt-control" type="text" placeholder={$t('ds.jsonPathHint', { hint: remote.json_path_hint })} bind:value={remotePath} />
           </label>
         {/if}
         {#if remoteMethod === 'POST'}
           <label class="opt-field">
-            <span>Cuerpo de la solicitud</span>
+            <span>{$t('ds.body')}</span>
             <textarea class="opt-control" rows="3" bind:value={remoteBody}></textarea>
           </label>
         {/if}
         <label class="opt-field">
-          <span>Nombre del dataset</span>
-          <input class="opt-control" type="text" placeholder="Automático" bind:value={remoteName} />
+          <span>{$t('ds.datasetName')}</span>
+          <input class="opt-control" type="text" placeholder={$t('ds.auto')} bind:value={remoteName} />
         </label>
-        <p class="section-label">Cabeceras</p>
+        <p class="section-label">{$t('ds.headers')}</p>
         {#each remoteHeaders as h, i}
           <div class="header-row">
             <input class="opt-control" type="text" placeholder="Authorization" value={h.key}
               on:input={(e) => setHeader(i, 'key', e.currentTarget.value)} aria-label="Nombre de cabecera" />
-            <input class="opt-control" type="password" placeholder="Valor" value={h.value}
+            <input class="opt-control" type="password" placeholder={$t('ds.headerValue')} value={h.value}
               on:input={(e) => setHeader(i, 'value', e.currentTarget.value)} aria-label="Valor de cabecera" />
             <button class="header-del" aria-label="Quitar cabecera"
               on:click={() => (remoteHeaders = remoteHeaders.filter((_, n) => n !== i))}>×</button>
           </div>
         {/each}
-        <button class="header-add" on:click={addHeader}>+ Agregar cabecera</button>
-        <p class="field-hint">Las cabeceras no se guardan en el servidor.</p>
+        <button class="header-add" on:click={addHeader}>{$t('ds.addHeader')}</button>
+        <p class="field-hint">{$t('ds.headersHint')}</p>
       </details>
       <button class="upload-btn upload-btn-blue remote-btn" disabled={loadingRemote || !remoteUrl.trim()} on:click={loadRemote}>
-        {loadingRemote ? 'Cargando...' : '+ Cargar desde URL'}
+        {loadingRemote ? $t('ds.loading') : $t('ds.loadFromUrl')}
       </button>
     </div>
   {/if}
 
   <!-- Upload Archive -->
   <div class="sidebar-section">
-    <p class="section-label">Cargar ZIP / RAR</p>
+    <p class="section-label">{$t('ds.zip')}</p>
     <input type="file" accept=".zip,.rar" bind:this={archiveInput}
       on:change={uploadArchive} class="hidden-input" id="archive-upload" />
     <label for="archive-upload" class="upload-btn upload-btn-purple">
-      {loadingArchive ? 'Leyendo...' : '+ Archivo Comprimido'}
+      {loadingArchive ? $t('ds.reading') : $t('ds.zipButton')}
     </label>
 
     {#if archiveCsvList.length > 0}
       <div class="archive-picker">
         <div class="archive-picker-header">
-          <span class="muted-small">{archiveCsvList.length} CSVs encontrados</span>
+          <span class="muted-small">{$t('ds.csvFound', { n: archiveCsvList.length })}</span>
           <button class="tiny-btn" on:click={selectAllArchive}>
-            {selectedArchiveCsvs.length === archiveCsvList.length ? 'Ninguno' : 'Todos'}
+            {selectedArchiveCsvs.length === archiveCsvList.length ? $t('ds.none') : $t('ds.all')}
           </button>
         </div>
         <div class="archive-list">
@@ -415,7 +412,7 @@
           class="extract-btn"
           class:extract-btn-active={!!selectedArchiveCsvs.length}
         >
-          {loadingExtract ? 'Cargando...' : `Cargar ${selectedArchiveCsvs.length} archivo(s)`}
+          {loadingExtract ? $t('ds.loading') : $t('ds.loadN', { n: selectedArchiveCsvs.length })}
         </button>
       </div>
     {/if}
@@ -425,23 +422,23 @@
   {#if error}
     <div class="msg msg-error" role="alert">
       <span class="msg-text">{error}</span>
-      <button class="msg-close" aria-label="Cerrar mensaje" on:click={() => (error = '')}>×</button>
+      <button class="msg-close" aria-label={$t('ds.closeMessage')} on:click={() => (error = '')}>×</button>
     </div>
   {/if}
   {#if successMsg}
     <div class="msg msg-success" role="status">
       <span class="msg-text">{successMsg}</span>
-      <button class="msg-close" aria-label="Cerrar mensaje" on:click={() => (successMsg = '')}>×</button>
+      <button class="msg-close" aria-label={$t('ds.closeMessage')} on:click={() => (successMsg = '')}>×</button>
     </div>
   {/if}
 
   <!-- Dataset list -->
   <div class="ds-list">
-    <p class="section-label">Datasets cargados ({datasets.length})</p>
+    <p class="section-label">{$t('ds.loaded', { n: datasets.length })}</p>
 
     {#if datasets.length === 0}
       <p class="ds-empty">
-        Ningun dataset cargado.<br />Sube un CSV o ZIP para comenzar.
+        {$t('ds.empty')}<br />{$t('ds.emptyHint')}
       </p>
     {:else}
       {#each datasets as ds}
@@ -456,18 +453,18 @@
             <button
               class="ds-remove"
               on:click|stopPropagation={() => removeDataset(ds.id)}
-              aria-label="Eliminar dataset"
+              aria-label={$t('ds.remove')}
             >
               x
             </button>
           </div>
           <div class="ds-stats">
-            <span>{ds.total_rows.toLocaleString()} filas</span>
+            <span>{$t('ds.rows', { n: ds.total_rows.toLocaleString() })}</span>
             <span class="dot">·</span>
-            <span>{ds.total_features} cols</span>
+            <span>{$t('ds.cols', { n: ds.total_features })}</span>
             <span class="dot">·</span>
             <span class:warn={ds.missing_total > 0} class:ok={ds.missing_total === 0}>
-              {ds.missing_total > 0 ? `${ds.missing_total} nulos` : 'completo'}
+              {ds.missing_total > 0 ? $t('ds.nulls', { n: ds.missing_total }) : $t('ds.complete')}
             </span>
           </div>
           <div class="ds-footer">

@@ -73,7 +73,7 @@ async def status():
 @router.get("/assistant/models")
 async def models():
     try:
-        return {"models": await run_in_threadpool(ai.list_models)}
+        return {"models": await run_in_threadpool(ai.available_models), "default": ai.provider()["model"]}
     except ai.AIError as exc:
         raise HTTPException(502, str(exc))
 
@@ -87,9 +87,9 @@ async def ask(dataset_id: str, body: Dict[str, Any]):
         raise HTTPException(400, f"La pregunta supera los {CONFIG['max_question_chars']} caracteres.")
     context = _context(dataset_id)
     try:
-        raw = await run_in_threadpool(ai.ask_json, _system(), f"{context}\n\nPregunta: {question}")
+        raw = await run_in_threadpool(ai.ask_json, _system(), f"{context}\n\nPregunta: {question}", body.get("model"))
     except ai.AIError as exc:
-        raise HTTPException(502, str(exc))
+        raise HTTPException(exc.code if exc.code == 400 else 502, str(exc))
     spec = _sanitize(raw)
     try:
         checked = await dashboard.query(dataset_id, spec)

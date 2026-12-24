@@ -12,6 +12,7 @@ from core.config import OPTIONS
 
 CONFIG = OPTIONS["ai"]
 _CALLS: deque = deque()
+_MODELS: Dict[str, Any] = {"at": 0.0, "items": []}
 
 
 class AIError(RuntimeError):
@@ -65,10 +66,27 @@ def list_models() -> list:
         raise AIError(_http_message(exc, spec)) from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise AIError(f"No se pudo conectar con el proveedor de IA: {getattr(exc, 'reason', exc)}.") from exc
+    excluded = CONFIG["model_exclude"]
     return sorted(
-        m["name"].removeprefix("models/") for m in data.get("models", [])
-        if "generateContent" in m.get("supportedGenerationMethods", [])
+        name for name in (
+            m["name"].removeprefix("models/") for m in data.get("models", [])
+            if "generateContent" in m.get("supportedGenerationMethods", [])
+        ) if not any(token in name for token in excluded)
     )
+
+
+def available_models() -> list:
+    if time.monotonic() - _MODELS["at"] > CONFIG["models_cache_seconds"] or not _MODELS["items"]:
+        _MODELS.update(at=time.monotonic(), items=list_models())
+    return _MODELS["items"]
+
+
+def resolve_model(requested: str | None) -> str | None:
+    if not requested:
+        return None
+    if requested not in available_models():
+        raise AIError("El modelo seleccionado no está disponible.", 400)
+    return requested
 
 
 def _gemini(spec: Dict[str, Any], key: str, system: str, user: str) -> str:
@@ -119,8 +137,10 @@ def _generate(adapter, spec: Dict[str, Any], key: str, system: str, user: str) -
     raise first
 
 
-def ask_json(system: str, user: str) -> Dict[str, Any]:
+def ask_json(system: str, user: str, model: str | None = None) -> Dict[str, Any]:
     spec = provider()
+    if model:
+        spec = {**spec, "model": resolve_model(model), "fallback_models": []}
     key = os.getenv(spec["key_env"])
     if not key:
         raise AIError(f"Falta la variable de entorno {spec['key_env']}.")

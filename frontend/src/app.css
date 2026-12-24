@@ -37,3 +37,17 @@ code {
   background: #f1f5f9;
   color: #0f172a;
 }
+
+html[data-theme='dark'] {
+  filter: invert(1) hue-rotate(180deg);
+  background: #fff;
+}
+
+html[data-theme='dark'] img,
+html[data-theme='dark'] video {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+html[data-theme='dark'] .sidebar {
+  filter: invert(1) hue-rotate(180deg);
+}

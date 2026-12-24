@@ -11,6 +11,8 @@
   import ClusterPanel from './components/ClusterPanel.svelte';
   import ModelsPanel from './components/ModelsPanel.svelte';
   import DashboardPanel from './components/DashboardPanel.svelte';
+  import SettingsMenu from './components/SettingsMenu.svelte';
+  import { t } from './lib/i18n';
   import Chart from './components/Chart.svelte';
   import type { EChartsOption } from 'echarts';
 
@@ -338,19 +340,7 @@
 
   onMount(() => { refreshDatasets(); loadOptions(); });
 
-  const tabs = [
-    { id: 'eda',       label: 'Análisis'   },
-    { id: 'clean',     label: 'Limpiar'    },
-    { id: 'transform', label: 'Transformar'},
-    { id: 'merge',     label: 'Combinar'   },
-    { id: 'train',     label: 'Entrenar'   },
-    { id: 'cluster',   label: 'Agrupar'    },
-    { id: 'models',    label: 'Modelos'    },
-    { id: 'dashboard', label: 'Dashboard'  },
-    { id: 'chart',     label: 'Gráficas'   },
-    { id: 'kaggle',    label: 'Kaggle'     },
-    { id: 'sql',       label: 'SQL'        },
-  ];
+  const tabIds = ['eda', 'clean', 'transform', 'merge', 'train', 'cluster', 'models', 'dashboard', 'chart', 'kaggle', 'sql'];
 </script>
 
 {#if sidebarOpen}
@@ -421,13 +411,13 @@
   <div class="main-content">
 
     <div class="topbar">
-      <button class="menu-btn" on:click={() => (sidebarOpen = !sidebarOpen)} aria-label="Menu">
+      <button class="menu-btn" on:click={() => (sidebarOpen = !sidebarOpen)} aria-label={$t('app.menu')}>
         <span></span><span></span><span></span>
       </button>
       <div class="tab-list">
-        {#each tabs as tab}
-          <button class="tab-btn" class:tab-active={activeTab === tab.id}
-            on:click={() => (activeTab = tab.id)}>{tab.label}</button>
+        {#each tabIds as id}
+          <button class="tab-btn" class:tab-active={activeTab === id}
+            on:click={() => (activeTab = id)}>{$t(`tab.${id}`)}</button>
         {/each}
       </div>
       {#if selectedMeta}
@@ -435,14 +425,15 @@
           <span class="meta-name">{selectedMeta.name}</span>
           <span class="meta-dim">{selectedMeta.total_rows.toLocaleString()} × {selectedMeta.total_features}</span>
           <button class="analysis-btn" on:click={() => (showExportPanel = !showExportPanel)}>
-            Exportar análisis
+            {$t('app.exportAnalysis')}
           </button>
           <button class="export-btn"
             on:click={() => window.open(`${API}/api/v1/export/${selectedDatasetId}`, '_blank')}>
-            Exportar CSV
+            {$t('app.exportCsv')}
           </button>
         </div>
       {/if}
+      <SettingsMenu ui={options?.ui} apiBase={API} />
     </div>
 
     <div class="panel-area">

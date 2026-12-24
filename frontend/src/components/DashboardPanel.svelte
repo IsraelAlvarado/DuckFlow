@@ -2,6 +2,8 @@
   import './styles/DashboardPanel.css';
   import * as echarts from 'echarts';
   import Chart from './Chart.svelte';
+  import { settings } from '../lib/settings';
+  import { t } from '../lib/i18n';
 
   export let options: any = null;
   export let datasetId: string | null = null;
@@ -28,7 +30,6 @@
   let question = '';
   let asking = false;
   let answer = '';
-  const inputLabels: Record<string, string> = { category: 'Categoría', value: 'Valor', time: 'Fecha', x: 'Eje X', y: 'Eje Y', lat: 'Latitud', lon: 'Longitud', size: 'Tamaño (opcional)', country: 'País' };
   const MAP_NAME = 'duckflow-world';
   let mapReady = false;
   let mapError = '';
@@ -37,6 +38,11 @@
   $: kinds = (cfg?.kinds ?? []) as any[];
   $: aggregations = (cfg?.aggregations ?? []) as any[];
   $: periods = (cfg?.periods ?? []) as any[];
+  $: label = (prefix: string, item: any): string => {
+    const key = `${prefix}.${item.id}`;
+    const text = $t(key);
+    return text === key ? item.label : text;
+  };
   $: kindById = Object.fromEntries(kinds.map((k) => [k.id, k]));
   $: if (cfg && datasetId && datasetId !== loadedFor) loadSchema(datasetId);
   $: if (!datasetId) { schema = null; widgets = []; filters = []; results = {}; loadedFor = null; }
@@ -96,7 +102,7 @@
       const data = await request(`assistant/${datasetId}/ask`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({ question, model: $settings.model }),
       });
       answer = data.answer;
       filters = data.filters.map(toFilter).filter(Boolean);
@@ -249,17 +255,20 @@
     return Math.abs(value) >= 1000 ? value.toLocaleString('es', { maximumFractionDigits: 0 }) : value.toLocaleString('es', { maximumFractionDigits: 2 });
   }
 
-  function title(w: Widget, aggs: any[], per: any[]): string {
-    const agg = (aggs.find((a) => a.id === (w.agg ?? cfg.default_aggregation))?.label ?? '').toLowerCase();
-    const measure = w.agg && w.agg !== 'count' && w.value ? `${agg} de ${w.value}` : 'conteo';
+  function title(w: Widget, aggs: any[], per: any[], tr: typeof $t): string {
+    const aggId = w.agg ?? cfg.default_aggregation;
+    const agg = (aggs.find((a) => a.id === aggId) ? label('agg', aggs.find((a) => a.id === aggId)) : '').toLowerCase();
+    const period = (per.find((p) => p.id === w.period) ? label('period', per.find((p) => p.id === w.period)) : '').toLowerCase();
+    const useValue = w.agg && w.agg !== 'count' && w.value;
+    const measure = useValue ? tr('db.title.measureOf', { agg, column: w.value }) : tr('db.title.count');
     switch (w.kind) {
-      case 'kpi': return w.agg && w.agg !== 'count' && w.value ? `${agg} de ${w.value}` : 'Registros';
+      case 'kpi': return useValue ? measure : tr('db.title.records');
       case 'bar':
-      case 'pie': return `${measure} por ${w.category}`;
-      case 'histogram': return `Distribución de ${w.value}`;
-      case 'line': return `${measure} por ${per.find((p) => p.id === w.period)?.label.toLowerCase() ?? ''}`;
-      case 'map_points': return `Ubicaciones (${w.lat}, ${w.lon})`;
-      case 'map_country': return `${measure} por país`;
+      case 'pie': return tr('db.title.measureBy', { measure, column: w.category });
+      case 'histogram': return tr('db.title.distribution', { column: w.value });
+      case 'line': return tr('db.title.byPeriod', { measure, period });
+      case 'map_points': return tr('db.title.places', { lat: w.lat, lon: w.lon });
+      case 'map_country': return tr('db.title.byCountry', { measure });
       default: return `${w.y} vs ${w.x}`;
     }
   }
@@ -304,34 +313,34 @@
 
 <div class="db-root">
   {#if !datasetId}
-    <div class="empty-panel"><p>Selecciona un dataset para construir el dashboard.</p></div>
+    <div class="empty-panel"><p>{$t('db.selectDataset')}</p></div>
   {:else if !cfg}
-    <div class="empty-panel"><p>Cargando configuración...</p></div>
+    <div class="empty-panel"><p>{$t('db.loadingConfig')}</p></div>
   {:else}
     {#if error}<div class="db-error" role="alert">{error}</div>{/if}
 
     <section class="db-assistant">
       {#if ai?.enabled}
         <form class="db-ask" on:submit|preventDefault={ask}>
-          <input type="text" bind:value={question} maxlength={500} placeholder="Pregunta sobre tus datos, por ejemplo: ventas del norte por producto" aria-label="Pregunta al asistente" disabled={asking} />
-          <button class="db-ask-btn" type="submit" disabled={asking || !question.trim()}>{asking ? 'Consultando...' : 'Preguntar'}</button>
+          <input type="text" bind:value={question} maxlength={500} placeholder={$t('db.askPlaceholder')} aria-label={$t('db.askLabel')} disabled={asking} />
+          <button class="db-ask-btn" type="submit" disabled={asking || !question.trim()}>{asking ? $t('db.asking') : $t('db.ask')}</button>
         </form>
         {#if answer}<p class="db-answer">{answer}</p>{/if}
       {:else if ai}
-        <p class="db-note">Asistente de IA desactivado. Define la variable de entorno {ai.key_env} en el servidor para activarlo ({ai.provider}, {ai.model}).</p>
+        <p class="db-note">{$t('db.aiOff', { key: ai.key_env, provider: ai.provider, model: ai.model })}</p>
       {/if}
     </section>
 
     <section class="db-filters">
       <div class="db-filters-head">
-        <strong>Filtros</strong>
-        <span class="db-count">{fmt(rows)} de {fmt(total)} registros</span>
+        <strong>{$t('db.filters')}</strong>
+        <span class="db-count">{$t('db.records', { rows: fmt(rows), total: fmt(total) })}</span>
         <div class="db-filters-actions">
-          <select bind:value={newFilter} on:change={addFilter} aria-label="Agregar filtro">
-            <option value="">Agregar filtro...</option>
+          <select bind:value={newFilter} on:change={addFilter} aria-label={$t('db.addFilter')}>
+            <option value="">{$t('db.addFilter')}</option>
             {#each availableFilters as f}<option value={f.column}>{f.column}</option>{/each}
           </select>
-          {#if filters.length}<button class="db-link" on:click={clearFilters}>Quitar todos</button>{/if}
+          {#if filters.length}<button class="db-link" on:click={clearFilters}>{$t('db.clearAll')}</button>{/if}
         </div>
       </div>
       {#if filters.length}
@@ -340,7 +349,7 @@
             <div class="db-filter" class:db-filter-on={isActive(f)}>
               <div class="db-filter-title">
                 <span>{f.column}</span>
-                <button class="db-x" aria-label="Quitar filtro" on:click={() => removeFilter(f.column)}>×</button>
+                <button class="db-x" aria-label={$t('db.removeFilter')} on:click={() => removeFilter(f.column)}>×</button>
               </div>
               {#if f.type === 'category'}
                 <div class="db-chips">
@@ -350,13 +359,13 @@
                 </div>
               {:else if f.type === 'numeric'}
                 <div class="db-range">
-                  <input type="number" placeholder={String(f.min)} value={f.min} on:input={(e) => setFilterField(f.column, 'min', e.currentTarget.value)} aria-label="Mínimo" />
-                  <input type="number" placeholder={String(f.max)} value={f.max} on:input={(e) => setFilterField(f.column, 'max', e.currentTarget.value)} aria-label="Máximo" />
+                  <input type="number" placeholder={String(f.min)} value={f.min} on:input={(e) => setFilterField(f.column, 'min', e.currentTarget.value)} aria-label={$t('db.min')} />
+                  <input type="number" placeholder={String(f.max)} value={f.max} on:input={(e) => setFilterField(f.column, 'max', e.currentTarget.value)} aria-label={$t('db.max')} />
                 </div>
               {:else}
                 <div class="db-range">
-                  <input type="date" min={f.min} max={f.max} value={f.start} on:input={(e) => setFilterField(f.column, 'start', e.currentTarget.value)} aria-label="Desde" />
-                  <input type="date" min={f.min} max={f.max} value={f.end} on:input={(e) => setFilterField(f.column, 'end', e.currentTarget.value)} aria-label="Hasta" />
+                  <input type="date" min={f.min} max={f.max} value={f.start} on:input={(e) => setFilterField(f.column, 'start', e.currentTarget.value)} aria-label={$t('db.from')} />
+                  <input type="date" min={f.min} max={f.max} value={f.end} on:input={(e) => setFilterField(f.column, 'end', e.currentTarget.value)} aria-label={$t('db.to')} />
                 </div>
               {/if}
             </div>
@@ -366,12 +375,12 @@
     </section>
 
     <div class="db-toolbar">
-      <select bind:value={newKind} on:change={addWidget} aria-label="Agregar widget" disabled={widgets.length >= cfg.max_widgets}>
-        <option value="">Agregar widget...</option>
-        {#each kinds.filter((k) => supported(k, schema?.columns)) as k}<option value={k.id}>{k.label}</option>{/each}
+      <select bind:value={newKind} on:change={addWidget} aria-label={$t('db.addWidget')} disabled={widgets.length >= cfg.max_widgets}>
+        <option value="">{$t('db.addWidget')}</option>
+        {#each kinds.filter((k) => supported(k, schema?.columns)) as k}<option value={k.id}>{label('kind', k)}</option>{/each}
       </select>
-      <span class="db-count">{widgets.length} / {cfg.max_widgets} widgets{#if activeCount}{' · '}{activeCount} filtro(s) activo(s){/if}</span>
-      {#if loading}<span class="db-count">Actualizando...</span>{/if}
+      <span class="db-count">{$t('db.widgets', { n: widgets.length, max: cfg.max_widgets })}{#if activeCount}{' · '}{$t('db.activeFilters', { n: activeCount })}{/if}</span>
+      {#if loading}<span class="db-count">{$t('db.updating')}</span>{/if}
     </div>
 
     <div class="db-grid">
@@ -380,55 +389,55 @@
         {@const r = results[w.id]}
         <article class="db-card" style="--span: {spec?.span ?? 1}">
           <header class="db-card-head">
-            <h3>{title(w, aggregations, periods)}</h3>
+            <h3>{title(w, aggregations, periods, $t)}</h3>
             <div class="db-card-actions">
-              <button class="db-link" on:click={() => (editing = editing === w.id ? null : w.id)}>{editing === w.id ? 'Cerrar' : 'Editar'}</button>
-              <button class="db-x" aria-label="Quitar widget" on:click={() => removeWidget(w.id)}>×</button>
+              <button class="db-link" on:click={() => (editing = editing === w.id ? null : w.id)}>{editing === w.id ? $t('db.close') : $t('db.edit')}</button>
+              <button class="db-x" aria-label={$t('db.removeWidget')} on:click={() => removeWidget(w.id)}>×</button>
             </div>
           </header>
           {#if editing === w.id}
             <div class="db-edit">
               {#each spec.inputs as input}
                 <label>
-                  <span>{inputLabels[input]}</span>
+                  <span>{$t(`db.input.${input}`)}</span>
                   <select value={w[input]} on:change={(e) => setWidget(w.id, input, e.currentTarget.value)}>
-                    {#if input === 'size'}<option value="">Ninguno</option>{/if}
+                    {#if input === 'size'}<option value="">{$t('db.none')}</option>{/if}
                     {#each schema.columns[groupOf(input)] as c}<option value={c}>{c}</option>{/each}
                   </select>
                 </label>
               {/each}
               {#if ['kpi', 'bar', 'pie', 'line', 'map_country'].includes(w.kind)}
                 <label>
-                  <span>Medida</span>
+                  <span>{$t('db.measure')}</span>
                   <select value={w.agg} on:change={(e) => setWidget(w.id, 'agg', e.currentTarget.value)}>
-                    {#each aggregations as a}<option value={a.id}>{a.label}</option>{/each}
+                    {#each aggregations as a}<option value={a.id}>{label('agg', a)}</option>{/each}
                   </select>
                 </label>
               {/if}
               {#if w.kind === 'line'}
                 <label>
-                  <span>Periodo</span>
+                  <span>{$t('db.period')}</span>
                   <select value={w.period} on:change={(e) => setWidget(w.id, 'period', e.currentTarget.value)}>
-                    {#each periods as p}<option value={p.id}>{p.label}</option>{/each}
+                    {#each periods as p}<option value={p.id}>{label('period', p)}</option>{/each}
                   </select>
                 </label>
               {/if}
             </div>
           {/if}
           {#if !r}
-            <div class="db-empty">Sin datos</div>
+            <div class="db-empty">{$t('db.noData')}</div>
           {:else if w.kind === 'kpi'}
             <div class="db-kpi">{fmt(r.value)}</div>
           {:else if (r.labels ?? r.counts ?? r.points ?? r.data ?? []).length === 0}
-            <div class="db-empty">Sin datos con los filtros actuales</div>
+            <div class="db-empty">{$t('db.noDataFiltered')}</div>
           {:else if w.kind.startsWith('map_') && !mapReady}
-            <div class="db-empty">{mapError || 'Cargando mapa...'}</div>
+            <div class="db-empty">{mapError || $t('db.loadingMap')}</div>
           {:else}
             <div class="db-chart" class:db-chart-map={w.kind.startsWith('map_')}><Chart options={chartOptions(w, r)} /></div>
             {#if r.unmatched_total}
-              <p class="db-note">Sin reconocer ({r.unmatched_total}): {r.unmatched.join(', ')}{r.unmatched_total > r.unmatched.length ? '...' : ''}</p>
+              <p class="db-note">{$t('db.unmatched', { n: r.unmatched_total, list: r.unmatched.join(', ') })}{r.unmatched_total > r.unmatched.length ? '...' : ''}</p>
             {/if}
-            {#if r.skipped}<p class="db-note">{r.skipped} fila(s) omitidas por coordenadas vacías o fuera de rango.</p>{/if}
+            {#if r.skipped}<p class="db-note">{$t('db.skipped', { n: r.skipped })}</p>{/if}
           {/if}
         </article>
       {/each}
