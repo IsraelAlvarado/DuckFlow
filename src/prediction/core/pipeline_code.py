@@ -26,6 +26,9 @@ _TITLES = {
 }
 
 _HEADER = [
+    "import json",
+    "import urllib.request",
+    "",
     "import numpy as np",
     "import pandas as pd",
     "import matplotlib",
@@ -39,6 +42,19 @@ _HEADER = [
     "def cargar(ruta):",
     "    lectores = {'parquet': pd.read_parquet, 'json': pd.read_json, 'xlsx': pd.read_excel}",
     "    return lectores.get(ruta.rsplit('.', 1)[-1].lower(), pd.read_csv)(ruta)",
+    "",
+    "",
+    "def cargar_remoto(url, formato, ruta_json=''):",
+    "    if formato != 'json':",
+    "        return pd.read_csv(url, sep=None, engine='python')",
+    "    with urllib.request.urlopen(url) as respuesta:",
+    "        datos = json.load(respuesta)",
+    "    for clave in filter(None, ruta_json.split('.')):",
+    "        datos = datos[int(clave)] if isinstance(datos, list) else datos[clave]",
+    "    if isinstance(datos, dict):",
+    "        listas = [v for v in datos.values() if isinstance(v, list) and v and isinstance(v[0], dict)]",
+    "        datos = listas[0] if listas and not ruta_json else [datos]",
+    "    return pd.json_normalize(datos)",
     "",
 ]
 
@@ -283,11 +299,18 @@ class _Script:
         return out
 
     def source(self, history: dict) -> str:
-        body = [f"df = cargar({history['source']!r})", *self.steps(history["steps"])]
+        body = [f"df = {load_call(history)}", *self.steps(history["steps"])]
         self.count += 1
         name = f"preparar_origen_{self.count}"
         self.functions += _function(name, body, args="")
         return name
+
+
+def load_call(history: dict) -> str:
+    remote = history.get("remote")
+    if remote:
+        return f"cargar_remoto({history['source']!r}, {remote['format']!r}, {remote['json_path']!r})"
+    return f"cargar({history['source']!r})"
 
 
 def prep_block(history: dict) -> List[str]:
@@ -297,7 +320,7 @@ def prep_block(history: dict) -> List[str]:
         *_HEADER,
         *script.functions,
         "# Ajusta la ruta de los archivos originales según tu entorno",
-        f"df = cargar({history['source']!r})",
+        f"df = {load_call(history)}",
         *steps,
         "",
     ]
@@ -328,7 +351,7 @@ def _merge_example(df: pd.DataFrame, dataset_id: str) -> List[str]:
         if meta["id"] == dataset_id or not shared:
             continue
         history = load_history(meta["id"])
-        if not is_supported_file(history["source"]):
+        if not history.get("remote") and not is_supported_file(history["source"]):
             continue
         other = require_dataset(meta["id"])
         keys = [c for c in shared if df[c].dtype == other[c].dtype and other[c].is_unique]

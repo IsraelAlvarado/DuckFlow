@@ -19,6 +19,7 @@
   export let selectedId: string | null = null;
   export let apiBase = 'http://127.0.0.1:8000';
   export let load: any = null;
+  export let remote: any = null;
 
   const dispatch = createEventDispatcher();
 
@@ -44,6 +45,61 @@
   $: engines = load?.engines ?? [];
   $: accept = (load?.extensions ?? ['.csv']).join(',');
   $: formatList = (load?.extensions ?? ['.csv']).join(', ');
+
+  let remoteUrl = '';
+  let remoteName = '';
+  let remoteMethod = '';
+  let remoteFormat = '';
+  let remotePath = '';
+  let remoteBody = '';
+  let remoteHeaders: { key: string; value: string }[] = [];
+  let loadingRemote = false;
+
+  $: if (remote && !remoteMethod) {
+    remoteMethod = remote.methods[0];
+    remoteFormat = remote.formats[0].id;
+  }
+
+  function addHeader(): void {
+    if (remoteHeaders.length < (remote?.max_headers ?? 10)) remoteHeaders = [...remoteHeaders, { key: '', value: '' }];
+  }
+
+  function setHeader(index: number, field: 'key' | 'value', value: string): void {
+    remoteHeaders = remoteHeaders.map((h, i) => (i === index ? { ...h, [field]: value } : h));
+  }
+
+  async function loadRemote(): Promise<void> {
+    if (!remoteUrl.trim()) return;
+    loadingRemote = true;
+    error = '';
+    try {
+      const res = await fetch(`${apiBase}/api/v1/load-url`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url: remoteUrl.trim(),
+          name: remoteName,
+          method: remoteMethod,
+          format: remoteFormat,
+          json_path: remotePath,
+          body: remoteBody,
+          headers: Object.fromEntries(remoteHeaders.filter((h) => h.key.trim()).map((h) => [h.key, h.value])),
+          engine, separator, encoding, decimal, header, skip_rows: skipRows,
+        }),
+      });
+      let data: any = null;
+      try { data = await res.json(); } catch { /* respuesta sin JSON */ }
+      if (!res.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : `El servidor respondió con el error ${res.status}.`);
+      if (handleLoaded(data, 'dataset(s) cargados')) {
+        remoteUrl = '';
+        remoteName = '';
+      }
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    } finally {
+      loadingRemote = false;
+    }
+  }
 
   let archiveId: string | null = null;
   let archiveCsvList: string[] = [];
@@ -272,6 +328,60 @@
     </label>
     <p class="field-hint">Formatos: {formatList}</p>
   </div>
+
+  {#if remote}
+    <div class="sidebar-section">
+      <p class="section-label">Cargar desde URL / API</p>
+      <input class="opt-control" type="url" placeholder="https://..." bind:value={remoteUrl} aria-label="URL" />
+      <details class="read-options">
+        <summary>Opciones de la solicitud</summary>
+        <label class="opt-field">
+          <span>Método</span>
+          <select class="opt-control" bind:value={remoteMethod}>
+            {#each remote.methods as m}<option value={m}>{m}</option>{/each}
+          </select>
+        </label>
+        <label class="opt-field">
+          <span>Formato de respuesta</span>
+          <select class="opt-control" bind:value={remoteFormat}>
+            {#each remote.formats as f}<option value={f.id}>{f.label}</option>{/each}
+          </select>
+        </label>
+        {#if remoteFormat !== 'csv'}
+          <label class="opt-field">
+            <span>Ruta de los registros (JSON)</span>
+            <input class="opt-control" type="text" placeholder={`Automática, ej. ${remote.json_path_hint}`} bind:value={remotePath} />
+          </label>
+        {/if}
+        {#if remoteMethod === 'POST'}
+          <label class="opt-field">
+            <span>Cuerpo de la solicitud</span>
+            <textarea class="opt-control" rows="3" bind:value={remoteBody}></textarea>
+          </label>
+        {/if}
+        <label class="opt-field">
+          <span>Nombre del dataset</span>
+          <input class="opt-control" type="text" placeholder="Automático" bind:value={remoteName} />
+        </label>
+        <p class="section-label">Cabeceras</p>
+        {#each remoteHeaders as h, i}
+          <div class="header-row">
+            <input class="opt-control" type="text" placeholder="Authorization" value={h.key}
+              on:input={(e) => setHeader(i, 'key', e.currentTarget.value)} aria-label="Nombre de cabecera" />
+            <input class="opt-control" type="password" placeholder="Valor" value={h.value}
+              on:input={(e) => setHeader(i, 'value', e.currentTarget.value)} aria-label="Valor de cabecera" />
+            <button class="header-del" aria-label="Quitar cabecera"
+              on:click={() => (remoteHeaders = remoteHeaders.filter((_, n) => n !== i))}>×</button>
+          </div>
+        {/each}
+        <button class="header-add" on:click={addHeader}>+ Agregar cabecera</button>
+        <p class="field-hint">Las cabeceras no se guardan en el servidor.</p>
+      </details>
+      <button class="upload-btn upload-btn-blue remote-btn" disabled={loadingRemote || !remoteUrl.trim()} on:click={loadRemote}>
+        {loadingRemote ? 'Cargando...' : '+ Cargar desde URL'}
+      </button>
+    </div>
+  {/if}
 
   <!-- Upload Archive -->
   <div class="sidebar-section">

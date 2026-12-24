@@ -347,3 +347,24 @@
   opacity: 0.7;
 }
 .msg-close:hover { opacity: 1; }
+
+.header-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 6px;
+  margin-bottom: 6px;
+  align-items: center;
+}
+.header-row .opt-control { min-width: 0; }
+.header-del, .header-add {
+  background: none;
+  border: none;
+  color: #cbd5e1;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 2px 4px;
+}
+.header-add { text-decoration: underline; padding-left: 0; }
+.remote-btn { width: 100%; margin-top: 8px; border: none; cursor: pointer; }
+.remote-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+textarea.opt-control { resize: vertical; font: inherit; }

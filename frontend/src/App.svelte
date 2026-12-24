@@ -412,6 +412,7 @@
       selectedId={selectedDatasetId}
       apiBase={API}
       load={options?.load}
+      remote={options?.remote}
       on:refresh={refreshDatasets}
       on:select={(e) => selectDataset(e.detail.id)}
     />

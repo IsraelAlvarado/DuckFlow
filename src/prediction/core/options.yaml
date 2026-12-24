@@ -105,6 +105,22 @@ load:
   sniff_lines: 50
   defaults: {separator: auto, encoding: auto, decimal: auto, header: true, skip_rows: null}
 
+remote:
+  schemes: [http, https]
+  methods: [GET, POST]
+  formats:
+    - {id: auto, label: Automático}
+    - {id: csv, label: CSV}
+    - {id: json, label: JSON}
+  timeout: 20
+  max_bytes: 50000000
+  max_redirects: 3
+  block_private: true
+  allow_hosts: []
+  max_headers: 10
+  user_agent: DuckFlow/1.0
+  json_path_hint: data.items
+
 eda:
   sample:
     default: 15

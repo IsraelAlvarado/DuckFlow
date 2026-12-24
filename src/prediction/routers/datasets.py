@@ -5,12 +5,15 @@ import json
 import os
 import tempfile
 import zipfile
-from typing import List
+from typing import Any, Dict, List
+from urllib.parse import urlsplit
 
 import pandas as pd
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
+from core import remote
 from core.config import OPTIONS
 from core.engine import (
     DEFAULT_ENGINE,
@@ -29,6 +32,7 @@ from core.store import (
     make_id,
     register,
     require_dataset,
+    save_history,
 )
 
 # Optional RAR support
@@ -125,6 +129,41 @@ async def upload_csv(
             errors.append({"name": file.filename, "error": str(exc)})
 
     return {"loaded": results, "errors": errors, "engine": engine}
+
+
+# ── Load from URL / API ────────────────────────────────────────────────
+@router.post("/load-url")
+async def load_url(body: Dict[str, Any]):
+    url = str(body.get("url", "")).strip()
+    if not url:
+        raise HTTPException(400, "Indica la URL.")
+    engine = body.get("engine", DEFAULT_ENGINE)
+    if engine not in SUPPORTED_ENGINES:
+        raise HTTPException(400, f"Engine '{engine}' no soportado. Usa: {', '.join(SUPPORTED_ENGINES)}")
+    headers = {str(k).strip(): str(v) for k, v in (body.get("headers") or {}).items() if str(k).strip()}
+    method = str(body.get("method", remote.CONFIG["methods"][0])).upper()
+    fmt = body.get("format", remote.AUTO)
+    json_path = str(body.get("json_path", "")).strip()
+    try:
+        options = parse_options(*(body.get(k, d) for k, d in (
+            ("separator", "auto"), ("encoding", "auto"), ("header", "true"), ("skip_rows", ""), ("decimal", "auto"))))
+        df, details = await run_in_threadpool(
+            remote.load, url, method, headers, body.get("body"), fmt, json_path, engine, options)
+    except (ValueError, remote.RemoteError) as exc:
+        raise HTTPException(400, str(exc))
+    if df.empty:
+        raise HTTPException(400, "La respuesta no contiene filas.")
+    parts = urlsplit(url)
+    name = str(body.get("name", "")).strip() or (parts.path.rstrip("/").rsplit("/", 1)[-1] or parts.hostname)
+    info = register(df, name)
+    info["engine_used"] = engine
+    info["read"] = details
+    save_history(info["id"], {
+        "source": url,
+        "remote": {"format": details["format"], "json_path": json_path, "method": method},
+        "steps": [], "trainings": [], "clusterings": [],
+    })
+    return {"loaded": [info], "errors": [], "engine": engine}
 
 
 # ── Upload archive (ZIP / RAR) ─────────────────────────────────────────
