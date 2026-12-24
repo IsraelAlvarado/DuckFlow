@@ -15,7 +15,9 @@ _CALLS: deque = deque()
 
 
 class AIError(RuntimeError):
-    pass
+    def __init__(self, message: str, code: int | None = None):
+        super().__init__(message)
+        self.code = code
 
 
 def provider() -> Dict[str, Any]:
@@ -88,7 +90,7 @@ def _gemini(spec: Dict[str, Any], key: str, system: str, user: str) -> str:
         with urllib.request.urlopen(request, timeout=CONFIG["timeout"]) as response:
             data = json.load(response)
     except urllib.error.HTTPError as exc:
-        raise AIError(_http_message(exc, spec)) from exc
+        raise AIError(_http_message(exc, spec), exc.code) from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise AIError(f"No se pudo conectar con el proveedor de IA: {getattr(exc, 'reason', exc)}.") from exc
     try:
@@ -100,6 +102,23 @@ def _gemini(spec: Dict[str, Any], key: str, system: str, user: str) -> str:
 ADAPTERS = {"gemini": _gemini}
 
 
+def _generate(adapter, spec: Dict[str, Any], key: str, system: str, user: str) -> str:
+    first: AIError | None = None
+    for model in [spec["model"], *spec.get("fallback_models", [])]:
+        for attempt in range(CONFIG["retries"] + 1):
+            try:
+                return adapter({**spec, "model": model}, key, system, user)
+            except AIError as exc:
+                first = first or exc
+                if exc.code not in CONFIG["retry_codes"]:
+                    if model == spec["model"]:
+                        raise
+                    break
+                if attempt < CONFIG["retries"]:
+                    time.sleep(CONFIG["retry_delay"] * (attempt + 1))
+    raise first
+
+
 def ask_json(system: str, user: str) -> Dict[str, Any]:
     spec = provider()
     key = os.getenv(spec["key_env"])
@@ -109,7 +128,7 @@ def ask_json(system: str, user: str) -> Dict[str, Any]:
     if not adapter:
         raise AIError(f"Sin adaptador para el proveedor {spec['name']}.")
     _throttle()
-    text = adapter(spec, key, system, user).strip()
+    text = _generate(adapter, spec, key, system, user).strip()
     if text.startswith("```"):
         text = text.strip("`").removeprefix("json").strip()
     try:

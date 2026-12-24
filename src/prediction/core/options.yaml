@@ -131,11 +131,15 @@ ai:
   max_filters: 6
   timeout: 30
   max_tokens: 2048
+  retries: 2
+  retry_delay: 2
+  retry_codes: [429, 500, 503]
   temperature: 0.2
   providers:
     gemini:
       model: gemini-flash-latest
       model_env: GEMINI_MODEL
+      fallback_models: [gemini-flash-lite-latest]
       models_endpoint: https://generativelanguage.googleapis.com/v1beta/models
       endpoint: "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
       key_env: GEMINI_API_KEY
