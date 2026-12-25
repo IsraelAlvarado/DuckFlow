@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import DatasetManager from './components/DatasetManager.svelte';
   import EdaPanel from './components/EdaPanel.svelte';
   import CleaningPanel from './components/CleaningPanel.svelte';
@@ -35,6 +35,8 @@
   let datasets: Dataset[] = [];
   let selectedDatasetId: string | null = null;
   let activeTab = 'eda';
+
+  $: if (activeTab) tick().then(() => document.querySelector('.tab-list .tab-active')?.scrollIntoView({ inline: 'center', block: 'nearest' }));
   let sidebarOpen = false;
 
   let chartLoading = false;
@@ -657,7 +659,7 @@
   }
   :global(*, *::before, *::after) { box-sizing: border-box; }
   :global(#app) {
-    width: 100%; height: 100vh;
+    width: 100%; height: 100vh; height: 100dvh;
     margin: 0; padding: 0;
     max-width: none;
     border: none;
@@ -666,8 +668,9 @@
 
   .app-layout {
     display: flex;
-    width: 100vw;
+    width: 100%;
     height: 100vh;
+    height: 100dvh;
     overflow: hidden;
     font-family: system-ui, -apple-system, sans-serif;
     background: #f8fafc;
@@ -679,6 +682,7 @@
     min-width: 240px;
     flex-shrink: 0;
     height: 100vh;
+    height: 100dvh;
     z-index: 200;
     overflow: hidden;
   }
@@ -691,6 +695,7 @@
     display: flex;
     flex-direction: column;
     height: 100vh;
+    height: 100dvh;
     overflow: hidden;
   }
 
@@ -908,7 +913,7 @@
 
   @media (max-width: 768px) {
     .sidebar-wrapper {
-      position: fixed; top: 0; left: 0; height: 100vh;
+      position: fixed; top: 0; left: 0; height: 100vh; height: 100dvh;
       width: min(272px, 85vw); min-width: 0;
       transform: translateX(-100%);
       transition: transform 0.25s ease;
@@ -926,11 +931,14 @@
     .meta-name { display: none; }
     .tab-list {
       order: 1;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+      flex-wrap: nowrap;
       width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
     }
-    .tab-btn { padding: 6px 4px; font-size: 11px; }
+    .tab-list::-webkit-scrollbar { display: none; }
+    .tab-btn { padding: 8px 12px; font-size: 13px; flex-shrink: 0; }
     .chart-container { height: 280px; }
     .sections-grid { grid-template-columns: 1fr; }
     .format-row { grid-template-columns: 1fr; }
