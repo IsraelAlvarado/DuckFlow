@@ -43,6 +43,7 @@ except ImportError:
     RAR_SUPPORTED = False
 
 router = APIRouter()
+MIME_TYPES = tuple(OPTIONS["load"]["mime_types"])
 
 
 def read_options(
@@ -109,7 +110,7 @@ async def upload_csv(
 
     results, errors = [], []
     for file in files:
-        if not is_supported_file(file.filename):
+        if not (is_supported_file(file.filename) or (file.content_type or "").split(";")[0] in MIME_TYPES):
             errors.append({
                 "name": file.filename,
                 "error": f"Formato no admitido. Usa: {', '.join(EXTENSIONS)}.",

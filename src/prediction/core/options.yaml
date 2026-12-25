@@ -102,6 +102,7 @@ load:
     - {id: ".", label: "Punto ( . )"}
     - {id: ",", label: "Coma ( , )"}
   extensions: [.csv, .tsv, .txt]
+  mime_types: [text/csv, text/comma-separated-values, text/tab-separated-values, text/plain, application/csv, application/vnd.ms-excel]
   sniff_lines: 50
   defaults: {separator: auto, encoding: auto, decimal: auto, header: true, skip_rows: null}
 

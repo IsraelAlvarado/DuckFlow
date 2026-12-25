@@ -44,7 +44,7 @@
   }
 
   $: engines = load?.engines ?? [];
-  $: accept = (load?.extensions ?? ['.csv']).join(',');
+  $: accept = [...(load?.extensions ?? ['.csv']), ...(load?.mime_types ?? [])].join(',');
   $: formatList = (load?.extensions ?? ['.csv']).join(', ');
 
   let remoteUrl = '';
