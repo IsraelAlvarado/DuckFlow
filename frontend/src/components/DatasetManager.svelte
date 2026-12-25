@@ -21,6 +21,7 @@
   export let apiBase = 'http://127.0.0.1:8000';
   export let load: any = null;
   export let remote: any = null;
+  export let formats: any = null;
 
   const dispatch = createEventDispatcher();
 
@@ -44,8 +45,12 @@
   }
 
   $: engines = load?.engines ?? [];
-  $: accept = [...(load?.extensions ?? ['.csv']), ...(load?.mime_types ?? [])].join(',');
-  $: formatList = (load?.extensions ?? ['.csv']).join(', ');
+  $: readable = (formats?.list ?? []).filter((f: any) => f.read);
+  $: accept = (readable.length
+    ? [...readable.flatMap((f: any) => [...f.extensions, f.mime]), ...(load?.mime_types ?? [])]
+    : [...(load?.extensions ?? ['.csv']), ...(load?.mime_types ?? [])]
+  ).join(',');
+  $: formatList = (readable.length ? readable.map((f: any) => f.label) : (load?.extensions ?? ['.csv'])).join(', ');
 
   let remoteUrl = '';
   let remoteName = '';
@@ -127,7 +132,7 @@
 
   function readNote(info: any): string {
     const r = info.read;
-    if (!r) return '';
+    if (!r || (r.format && !['csv', 'tsv'].includes(r.format))) return '';
     const parts: string[] = [];
     if (r.separator !== ',') parts.push($t('ds.note.separator', { name: labelOf(load?.separators, r.separator) }));
     if (r.decimal === ',') parts.push($t('ds.note.decimalComma'));

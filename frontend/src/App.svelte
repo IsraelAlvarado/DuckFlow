@@ -36,6 +36,11 @@
   let selectedDatasetId: string | null = null;
   let activeTab = 'eda';
 
+  function exportAs(select: HTMLSelectElement): void {
+    if (select.value) window.open(`${API}/api/v1/export/${selectedDatasetId}?format=${encodeURIComponent(select.value)}`, '_blank');
+    select.value = '';
+  }
+
   $: if (activeTab) tick().then(() => document.querySelector('.tab-list .tab-active')?.scrollIntoView({ inline: 'center', block: 'nearest' }));
   let sidebarOpen = false;
 
@@ -442,6 +447,7 @@
       apiBase={API}
       load={options?.load}
       remote={options?.remote}
+      formats={options?.formats}
       on:refresh={refreshDatasets}
       on:select={(e) => selectDataset(e.detail.id)}
     />
@@ -466,10 +472,13 @@
           <button class="analysis-btn" on:click={() => (showExportPanel = !showExportPanel)}>
             {$t('app.exportAnalysis')}
           </button>
-          <button class="export-btn"
-            on:click={() => window.open(`${API}/api/v1/export/${selectedDatasetId}`, '_blank')}>
-            {$t('app.exportCsv')}
-          </button>
+          <select class="export-btn export-select" aria-label={$t('app.exportAs')}
+            on:change={(e) => exportAs(e.currentTarget)}>
+            <option value="">{$t('app.exportAs')}</option>
+            {#each (options?.formats?.list ?? []).filter((f) => f.write) as f}
+              <option value={f.id}>{f.label}</option>
+            {/each}
+          </select>
         </div>
       {/if}
       <SettingsMenu ui={options?.ui} apiBase={API} />
@@ -759,6 +768,7 @@
     white-space: nowrap; transition: background 0.15s;
   }
   .export-btn:hover { background: #e2e8f0; }
+  .export-select { max-width: 150px; }
 
   .analysis-btn {
     padding: 4px 9px;

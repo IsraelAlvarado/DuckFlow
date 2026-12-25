@@ -15,3 +15,7 @@ six
 kaggle
 pymysql
 joblib
+openpyxl
+xlrd
+odfpy
+lxml

@@ -11,7 +11,7 @@ import pandas as pd
 
 from core.clustering import ALGORITHMS, CONFIG as CLUSTER, PCA_CONFIG, SCALERS, default_params, unique_name
 from core.config import OPTIONS
-from core.engine import is_supported_file
+from core.formats import is_readable
 from core.store import dataset_meta, list_meta, load_history, require_dataset
 
 PIPELINE_SECTIONS = ["clean", "transform", "merge", "train", "cluster", "chart"]
@@ -27,6 +27,7 @@ _TITLES = {
 
 _HEADER = [
     "import json",
+    "import sqlite3",
     "import urllib.request",
     "",
     "import numpy as np",
@@ -39,9 +40,21 @@ _HEADER = [
     "matplotlib.rcParams['axes.spines.right'] = False",
     "",
     "",
-    "def cargar(ruta):",
-    "    lectores = {'parquet': pd.read_parquet, 'json': pd.read_json, 'xlsx': pd.read_excel}",
-    "    return lectores.get(ruta.rsplit('.', 1)[-1].lower(), pd.read_csv)(ruta)",
+    "def cargar(ruta, parte=None):",
+    "    ext = ruta.rsplit('.', 1)[-1].lower()",
+    "    if ext in ('xlsx', 'xlsm', 'xls', 'ods'):",
+    "        return pd.read_excel(ruta, sheet_name=parte or 0)",
+    "    if ext in ('sqlite', 'sqlite3', 'db', 'sql'):",
+    "        con = sqlite3.connect(':memory:' if ext == 'sql' else ruta)",
+    "        if ext == 'sql':",
+    "            con.executescript(open(ruta, encoding='utf-8').read())",
+    "        return pd.read_sql_query(f'SELECT * FROM \"{parte}\"', con)",
+    "    if ext == 'jsonl' or ext == 'ndjson':",
+    "        return pd.read_json(ruta, lines=True)",
+    "    lectores = {'parquet': pd.read_parquet, 'json': pd.read_json, 'xml': pd.read_xml}",
+    "    if ext == 'tsv':",
+    "        return pd.read_csv(ruta, sep='\\t')",
+    "    return lectores.get(ext, pd.read_csv)(ruta)",
     "",
     "",
     "def cargar_remoto(url, formato, ruta_json=''):",
@@ -310,6 +323,8 @@ def load_call(history: dict) -> str:
     remote = history.get("remote")
     if remote:
         return f"cargar_remoto({history['source']!r}, {remote['format']!r}, {remote['json_path']!r})"
+    if history.get("part"):
+        return f"cargar({history['source']!r}, {history['part']!r})"
     return f"cargar({history['source']!r})"
 
 
@@ -351,7 +366,7 @@ def _merge_example(df: pd.DataFrame, dataset_id: str) -> List[str]:
         if meta["id"] == dataset_id or not shared:
             continue
         history = load_history(meta["id"])
-        if not history.get("remote") and not is_supported_file(history["source"]):
+        if not history.get("remote") and not is_readable(history["source"]):
             continue
         other = require_dataset(meta["id"])
         keys = [c for c in shared if df[c].dtype == other[c].dtype and other[c].is_unique]

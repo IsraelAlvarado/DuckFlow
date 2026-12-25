@@ -106,6 +106,25 @@ load:
   sniff_lines: 50
   defaults: {separator: auto, encoding: auto, decimal: auto, header: true, skip_rows: null}
 
+formats:
+  max_sheets: 20
+  max_tables: 20
+  sql_timeout: 10
+  sql_max_bytes: 20000000
+  default_export: csv
+  list:
+    - {id: csv, label: CSV, extensions: [.csv, .txt], mime: text/csv, read: true, write: true}
+    - {id: tsv, label: TSV, extensions: [.tsv], mime: text/tab-separated-values, read: true, write: true}
+    - {id: xlsx, label: Excel (.xlsx), extensions: [.xlsx, .xlsm], mime: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, read: true, write: true}
+    - {id: xls, label: Excel 97-2003 (.xls), extensions: [.xls], mime: application/vnd.ms-excel, read: true, write: false}
+    - {id: ods, label: OpenDocument (.ods), extensions: [.ods], mime: application/vnd.oasis.opendocument.spreadsheet, read: true, write: true}
+    - {id: json, label: JSON, extensions: [.json], mime: application/json, read: true, write: true}
+    - {id: jsonl, label: JSON Lines, extensions: [.jsonl, .ndjson], mime: application/x-ndjson, read: true, write: true}
+    - {id: parquet, label: Parquet, extensions: [.parquet], mime: application/vnd.apache.parquet, read: true, write: true}
+    - {id: xml, label: XML, extensions: [.xml], mime: application/xml, read: true, write: true}
+    - {id: sqlite, label: SQLite, extensions: [.sqlite, .sqlite3, .db], mime: application/vnd.sqlite3, read: true, write: true}
+    - {id: sql, label: Script SQL, extensions: [.sql], mime: application/sql, read: true, write: true}
+
 remote:
   schemes: [http, https]
   methods: [GET, POST]

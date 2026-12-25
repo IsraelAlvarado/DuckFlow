@@ -3,24 +3,24 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import tempfile
 import zipfile
 from typing import Any, Dict, List
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import pandas as pd
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
-from core import remote
+from core import formats, remote
 from core.config import OPTIONS
 from core.engine import (
     DEFAULT_ENGINE,
     EXTENSIONS,
     SUPPORTED_ENGINES,
     ReadOptions,
-    is_supported_file,
     parse_options,
     read_csv_detailed,
 )
@@ -86,6 +86,21 @@ async def remove_dataset(dataset_id: str):
     return {"deleted": dataset_id}
 
 
+def _register_parts(filename: str, parts, engine: str) -> list:
+    out = []
+    for name, df, details in parts:
+        info = register(df, name)
+        info["engine_used"] = engine
+        info["read"] = details
+        if details.get("part"):
+            save_history(info["id"], {
+                "source": filename, "part": details["part"],
+                "steps": [], "trainings": [], "clusterings": [],
+            })
+        out.append(info)
+    return out
+
+
 # ── Upload CSV(s) ──────────────────────────────────────────────────────
 @router.post("/upload-csv")
 async def upload_csv(
@@ -110,22 +125,13 @@ async def upload_csv(
 
     results, errors = [], []
     for file in files:
-        if not (is_supported_file(file.filename) or (file.content_type or "").split(";")[0] in MIME_TYPES):
-            errors.append({
-                "name": file.filename,
-                "error": f"Formato no admitido. Usa: {', '.join(EXTENSIONS)}.",
-            })
+        if not (formats.is_readable(file.filename) or (file.content_type or "").split(";")[0] in MIME_TYPES):
+            errors.append({"name": file.filename, "error": "Formato no admitido."})
             continue
         try:
             contents = await file.read()
-            df, details = read_csv_detailed(contents, engine, options)
-            if df.empty:
-                errors.append({"name": file.filename, "error": "El archivo está vacío."})
-                continue
-            info = register(df, file.filename)
-            info["engine_used"] = engine
-            info["read"] = details
-            results.append(info)
+            parts = await run_in_threadpool(formats.read_file, file.filename, contents, engine, options)
+            results.extend(_register_parts(file.filename, parts, engine))
         except Exception as exc:
             errors.append({"name": file.filename, "error": str(exc)})
 
@@ -191,11 +197,11 @@ async def upload_archive(file: UploadFile = File(...)):
             with zipfile.ZipFile(tmp.name) as z:
                 csv_files = [
                     f for f in z.namelist()
-                    if is_supported_file(f) and not os.path.basename(f).startswith(".")
+                    if formats.is_readable(f) and not os.path.basename(f).startswith(".")
                 ]
         else:
             with rarfile.RarFile(tmp.name) as r:
-                csv_files = [f for f in r.namelist() if is_supported_file(f)]
+                csv_files = [f for f in r.namelist() if formats.is_readable(f)]
     except Exception as exc:
         os.unlink(tmp.name)
         raise HTTPException(400, f"Error leyendo archivo comprimido: {exc}")
@@ -247,11 +253,9 @@ async def extract_from_archive(
                 try:
                     with opener.open(fname) as f:
                         raw = f.read()
-                    df, details = read_csv_detailed(raw, engine, options)
-                    info = register(df, os.path.basename(fname))
-                    info["engine_used"] = engine
-                    info["read"] = details
-                    results.append(info)
+                    base = os.path.basename(fname)
+                    parts = await run_in_threadpool(formats.read_file, base, raw, engine, options)
+                    results.extend(_register_parts(base, parts, engine))
                 except Exception as exc:
                     errors.append({"name": fname, "error": str(exc)})
     except Exception as exc:
@@ -260,16 +264,22 @@ async def extract_from_archive(
     return {"loaded": results, "errors": errors, "engine": engine}
 
 
+def _disposition(filename: str) -> str:
+    ascii_name = re.sub(r'[^A-Za-z0-9._ -]+', "_", filename)
+    return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename)}"
+
+
 # ── Export ─────────────────────────────────────────────────────────────
 @router.get("/export/{dataset_id}")
-async def export_dataset(dataset_id: str):
+async def export_dataset(dataset_id: str, format: str = formats.CONFIG["default_export"]):
     df = require_dataset(dataset_id)
-    name = dataset_meta.get(dataset_id, {}).get("name", dataset_id).replace(".csv", "")
-    buf = io.BytesIO()
-    df.to_csv(buf, index=False)
-    buf.seek(0)
+    name = formats.base_name(dataset_meta.get(dataset_id, {}).get("name", dataset_id))
+    try:
+        data, mime, ext = await run_in_threadpool(formats.write_file, df, format, name)
+    except formats.FormatError as exc:
+        raise HTTPException(400, str(exc))
     return StreamingResponse(
-        buf,
-        media_type="text/csv",
-        headers={"Content-Disposition": f'attachment; filename="{name}_processed.csv"'},
+        io.BytesIO(data),
+        media_type=mime,
+        headers={"Content-Disposition": _disposition(f"{name}_processed{ext}")},
     )
