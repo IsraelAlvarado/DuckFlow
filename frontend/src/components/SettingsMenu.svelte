@@ -2,11 +2,13 @@
   import './styles/SettingsMenu.css';
   import { settings } from '../state/settings';
   import { t } from '../state/i18n';
+  import InfoDialog from './InfoDialog.svelte';
 
   export let ui: any = null;
   export let apiBase = '';
 
   let open = false;
+  let infoOpen = false;
   let root: HTMLElement;
   let models: string[] = [];
   let defaultModel = '';
@@ -87,6 +89,12 @@
           {:else}{$t('settings.modelHint')}{/if}
         </small>
       </label>
+
+      <button class="st-info" on:click={() => { infoOpen = true; open = false; }}>{$t('settings.info')}</button>
     </div>
   {/if}
 </div>
+
+{#if infoOpen}
+  <InfoDialog manual={ui?.manual} on:close={() => (infoOpen = false)} />
+{/if}

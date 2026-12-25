@@ -8,3 +8,5 @@
 .st-field small { color: #94a3b8; font-size: 11px; }
 .topbar .st-root { margin-left: auto; }
 .topbar-meta + .st-root { margin-left: 0; }
+.st-info { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; color: #0f172a; font-size: 13px; font-weight: 500; cursor: pointer; }
+.st-info:hover { background: #f1f5f9; }

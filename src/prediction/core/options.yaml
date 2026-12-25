@@ -187,6 +187,9 @@ ui:
   languages:
     - {id: es, label: Español}
     - {id: en, label: English}
+  manual:
+    path: /docs/manual.{lang}.md
+    fallback_language: es
 
 eda:
   sample:

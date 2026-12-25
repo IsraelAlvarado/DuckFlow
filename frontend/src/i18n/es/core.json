@@ -145,5 +145,10 @@
   "ds.loadedWith": "{n} {what} con {engine}.",
   "ds.whatDatasets": "dataset(s) cargados",
   "ds.whatExtracted": "archivo(s) extraídos y cargados",
-  "ds.noCsvInArchive": "El archivo comprimido no contiene CSVs."
+  "ds.noCsvInArchive": "El archivo comprimido no contiene CSVs.",
+  "settings.info": "Info",
+  "settings.infoTitle": "Manual de usuario",
+  "settings.infoLoading": "Cargando manual...",
+  "settings.infoError": "No se pudo cargar el manual.",
+  "settings.infoClose": "Cerrar"
 }
