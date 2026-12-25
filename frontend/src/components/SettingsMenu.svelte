@@ -1,7 +1,7 @@
 <script lang="ts">
   import './styles/SettingsMenu.css';
-  import { settings } from '../lib/settings';
-  import { t } from '../lib/i18n';
+  import { settings } from '../state/settings';
+  import { t } from '../state/i18n';
 
   export let ui: any = null;
   export let apiBase = '';

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { t } from '../lib/i18n';
+  import { t } from '../state/i18n';
   import './styles/DatasetManager.css';
 
   interface Dataset {

@@ -12,7 +12,7 @@
   import ModelsPanel from './components/ModelsPanel.svelte';
   import DashboardPanel from './components/DashboardPanel.svelte';
   import SettingsMenu from './components/SettingsMenu.svelte';
-  import { t } from './lib/i18n';
+  import { t } from './state/i18n';
   import Chart from './components/Chart.svelte';
   import type { EChartsOption } from 'echarts';
 

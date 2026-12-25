@@ -2,8 +2,8 @@
   import './styles/DashboardPanel.css';
   import * as echarts from 'echarts';
   import Chart from './Chart.svelte';
-  import { settings } from '../lib/settings';
-  import { t } from '../lib/i18n';
+  import { settings } from '../state/settings';
+  import { t } from '../state/i18n';
 
   export let options: any = null;
   export let datasetId: string | null = null;
