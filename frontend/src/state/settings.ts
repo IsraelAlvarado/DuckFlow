@@ -4,10 +4,11 @@ export interface Settings {
   theme: string;
   language: string;
   model: string;
+  sidebarCollapsed: boolean;
 }
 
 const KEY = 'duckflow.settings';
-const defaults: Settings = { theme: 'system', language: 'es', model: '' };
+const defaults: Settings = { theme: 'system', language: 'es', model: '', sidebarCollapsed: false };
 
 function read(): Settings {
   try {

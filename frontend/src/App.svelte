@@ -57,6 +57,11 @@
   $: if (activeTab) tick().then(() => document.querySelector('.tab-list .tab-active')?.scrollIntoView({ inline: 'center', block: 'nearest' }));
   let sidebarOpen = false;
 
+  function toggleSidebar(): void {
+    if (window.matchMedia('(max-width: 768px)').matches) sidebarOpen = !sidebarOpen;
+    else settings.update((s) => ({ ...s, sidebarCollapsed: !s.sidebarCollapsed }));
+  }
+
   let chartLoading = false;
   let chartError   = '';
   let chartOptions: EChartsOption = {};
@@ -455,7 +460,7 @@
 
 <div class="app-layout">
 
-  <div class="sidebar-wrapper" class:sidebar-open={sidebarOpen}>
+  <div class="sidebar-wrapper" class:sidebar-open={sidebarOpen} class:sidebar-collapsed={$settings.sidebarCollapsed}>
     <DatasetManager
       {datasets}
       selectedId={selectedDatasetId}
@@ -471,7 +476,7 @@
   <div class="main-content">
 
     <div class="topbar no-print">
-      <button class="menu-btn" on:click={() => (sidebarOpen = !sidebarOpen)} aria-label={$t('app.menu')}>
+      <button class="menu-btn" on:click={toggleSidebar} aria-label={$t('app.menu')} aria-expanded={!$settings.sidebarCollapsed} title={$t('app.menu')}>
         <span></span><span></span><span></span>
       </button>
       <div class="tab-list">
@@ -719,6 +724,11 @@
 
   .sidebar-overlay { display: none; }
 
+  @media (min-width: 769px) {
+    .sidebar-wrapper { transition: width 0.2s ease, min-width 0.2s ease; }
+    .sidebar-wrapper.sidebar-collapsed { width: 0; min-width: 0; }
+  }
+
   .main-content {
     flex: 1;
     min-width: 0;
@@ -742,7 +752,7 @@
   }
 
   .menu-btn {
-    display: none;
+    display: flex;
     flex-direction: column;
     gap: 4px;
     background: none;
@@ -958,7 +968,6 @@
       display: block; position: fixed; inset: 0;
       background: rgba(0,0,0,0.45); z-index: 199;
     }
-    .menu-btn { display: flex; }
     .meta-name { display: none; }
     .tab-list {
       order: 1;
