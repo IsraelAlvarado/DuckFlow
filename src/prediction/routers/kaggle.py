@@ -18,7 +18,7 @@ import tempfile
 import pandas as pd
 from fastapi import APIRouter, HTTPException
 
-from core.kaggle_client import run_cmd
+from core.kaggle_client import describe_error, run_cmd
 from core.store import register, require_dataset
 
 router = APIRouter()
@@ -32,7 +32,7 @@ async def kaggle_search(q: str = ""):
             cmd += ["--search", q.strip()]
         r = run_cmd(cmd, timeout=30)
         if r.returncode != 0:
-            raise HTTPException(400, r.stderr.strip() or "Error consultando Kaggle.")
+            raise HTTPException(400, describe_error(r, "Error consultando Kaggle."))
         lines = [l for l in r.stdout.strip().splitlines() if l.strip()]
         if len(lines) < 2:
             return {"datasets": [], "query": q}
@@ -62,7 +62,7 @@ async def kaggle_download(body: dict):
         cmd = ["kaggle", "datasets", "download", ref, "--path", tmpdir, "--unzip"]
         r = run_cmd(cmd, timeout=180)
         if r.returncode != 0:
-            raise HTTPException(400, r.stderr.strip() or r.stdout.strip() or "Error descargando.")
+            raise HTTPException(400, describe_error(r, "Error descargando."))
 
         csv_paths: list[str] = []
         for root, _, files in os.walk(tmpdir):
@@ -122,7 +122,7 @@ async def kaggle_upload(body: dict):
 
         r = run_cmd(cmd, timeout=180)
         if r.returncode != 0:
-            raise HTTPException(400, r.stderr.strip() or r.stdout.strip() or "Error subiendo a Kaggle.")
+            raise HTTPException(400, describe_error(r, "Error subiendo a Kaggle."))
 
         return {
             "success": True,
