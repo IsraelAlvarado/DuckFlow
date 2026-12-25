@@ -29,9 +29,13 @@
     };
     
     window.addEventListener('resize', handleResize);
+    window.addEventListener('beforeprint', handleResize);
+    window.addEventListener('afterprint', handleResize);
 
     return () => {
       window.removeEventListener('resize', handleResize);
+      window.removeEventListener('beforeprint', handleResize);
+      window.removeEventListener('afterprint', handleResize);
     };
   });
 

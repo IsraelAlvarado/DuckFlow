@@ -54,5 +54,6 @@
   "app.autoSelectDesc": "Usa todas las columnas numéricas disponibles.",
   "app.generate": "Generar",
   "app.chartPlaceholder": "Elige un tipo de gráfica y pulsa \"Generar\".",
-  "app.exportAs": "Convertir / Exportar como..."
+  "app.exportAs": "Convertir / Exportar como...",
+  "app.print": "Imprimir"
 }

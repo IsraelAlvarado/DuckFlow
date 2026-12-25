@@ -36,6 +36,19 @@
   let selectedDatasetId: string | null = null;
   let activeTab = 'eda';
 
+  let printing = false;
+
+  async function printAnalysis(): Promise<void> {
+    printing = true;
+    await tick();
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    window.print();
+  }
+
+  function onAfterPrint(): void {
+    printing = false;
+  }
+
   function exportAs(select: HTMLSelectElement): void {
     if (select.value) window.open(`${API}/api/v1/export/${selectedDatasetId}?format=${encodeURIComponent(select.value)}`, '_blank');
     select.value = '';
@@ -438,6 +451,8 @@
   </div>
 {/if}
 
+<svelte:window on:afterprint={onAfterPrint} />
+
 <div class="app-layout">
 
   <div class="sidebar-wrapper" class:sidebar-open={sidebarOpen}>
@@ -455,7 +470,7 @@
 
   <div class="main-content">
 
-    <div class="topbar">
+    <div class="topbar no-print">
       <button class="menu-btn" on:click={() => (sidebarOpen = !sidebarOpen)} aria-label={$t('app.menu')}>
         <span></span><span></span><span></span>
       </button>
@@ -472,6 +487,7 @@
           <button class="analysis-btn" on:click={() => (showExportPanel = !showExportPanel)}>
             {$t('app.exportAnalysis')}
           </button>
+          <button class="export-btn" on:click={printAnalysis}>{$t('app.print')}</button>
           <select class="export-btn export-select" aria-label={$t('app.exportAs')}
             on:change={(e) => exportAs(e.currentTarget)}>
             <option value="">{$t('app.exportAs')}</option>
@@ -484,10 +500,15 @@
       <SettingsMenu ui={options?.ui} apiBase={API} />
     </div>
 
+    <div class="print-header">
+      <h1>{selectedMeta?.name ?? ''}</h1>
+      <p>{$t(`tab.${activeTab}`)} · {new Date().toLocaleDateString($settings.language, { dateStyle: 'long' })} · {selectedMeta ? `${selectedMeta.total_rows.toLocaleString($settings.language)} × ${selectedMeta.total_features}` : ''}</p>
+    </div>
+
     <div class="panel-area">
 
       {#if activeTab === 'eda'}
-        <EdaPanel datasetId={selectedDatasetId} apiBase={API} sampleConfig={options?.eda?.sample} />
+        <EdaPanel datasetId={selectedDatasetId} apiBase={API} sampleConfig={options?.eda?.sample} printAll={printing} />
 
       {:else if activeTab === 'clean'}
         <CleaningPanel

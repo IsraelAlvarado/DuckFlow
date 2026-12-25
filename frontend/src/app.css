@@ -65,3 +65,88 @@ html[data-theme='dark'] .sidebar {
     font-size: 16px;
   }
 }
+
+.print-header,
+.print-title {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  html,
+  body,
+  #app,
+  .app-layout,
+  .main-content,
+  .panel-area,
+  .scroll-panel,
+  .eda-root,
+  .eda-scroll {
+    display: block !important;
+    height: auto !important;
+    max-height: none !important;
+    width: auto !important;
+    overflow: visible !important;
+    position: static !important;
+  }
+
+  html[data-theme='dark'],
+  html[data-theme='dark'] .sidebar {
+    filter: none !important;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .sidebar-wrapper,
+  .sidebar-overlay,
+  .no-print,
+  .topbar {
+    display: none !important;
+  }
+
+  .print-header {
+    display: block;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid #e2e8f0;
+  }
+
+  .print-header h1 {
+    margin: 0;
+    font-size: 20px;
+  }
+
+  .print-header p {
+    margin: 4px 0 0;
+    color: #64748b;
+    font-size: 12px;
+  }
+
+  .print-title {
+    display: block;
+    margin: 18px 0 8px;
+    font-size: 16px;
+    break-after: avoid;
+  }
+
+  table {
+    break-inside: auto;
+  }
+
+  tr,
+  .card,
+  canvas {
+    break-inside: avoid;
+  }
+}

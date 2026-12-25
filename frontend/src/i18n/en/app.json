@@ -54,5 +54,6 @@
   "app.autoSelectDesc": "Uses all available numeric columns.",
   "app.generate": "Generate",
   "app.chartPlaceholder": "Choose a chart type and click \"Generate\".",
-  "app.exportAs": "Convert / Export as..."
+  "app.exportAs": "Convert / Export as...",
+  "app.print": "Print"
 }

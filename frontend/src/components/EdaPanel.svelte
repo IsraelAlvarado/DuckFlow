@@ -62,6 +62,7 @@
   }
 
   export let sampleConfig: any = null;
+  export let printAll = false;
   export let apiBase = "http://127.0.0.1:8000";
 
   let eda: EdaData | null = null;
@@ -225,10 +226,12 @@
     return "#ef4444";
   }
 
+  $: show = (section: string): boolean => printAll || activeSection === section;
   const tabIds = ["overview", "numeric", "categorical", "correlation", "sample"];
 </script>
 
 <div
+  class="eda-root"
   style="height: 100%; display: flex; flex-direction: column; overflow: hidden;"
 >
   {#if !datasetId}
@@ -256,6 +259,7 @@
     </div>
   {:else if eda}
     <div
+      class="eda-tabs no-print"
       style="display: flex; gap: 4px; padding: 12px 16px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; flex-shrink: 0; overflow-x: auto;"
     >
       {#each tabIds as tab}
@@ -279,8 +283,9 @@
       {/each}
     </div>
 
-    <div style="flex: 1; overflow-y: auto; padding: 20px;">
-      {#if activeSection === "overview"}
+    <div class="eda-scroll" style="flex: 1; overflow-y: auto; padding: 20px;">
+      {#if show("overview")}
+        {#if printAll}<h2 class="print-title">{$t('eda.tab.overview')}</h2>{/if}
         <h3 style="margin: 0 0 16px; font-size: 16px; color: #0f172a;">
           {eda.name}
         </h3>
@@ -350,7 +355,9 @@
           </table>
         </div>
 
-      {:else if activeSection === "numeric"}
+      {/if}
+      {#if show("numeric")}
+        {#if printAll}<h2 class="print-title">{$t('eda.tab.numeric')}</h2>{/if}
         {#if eda.numeric_stats.length === 0}
           <p style="color: #64748b;">{$t('eda.noNumeric')}</p>
         {:else}
@@ -395,7 +402,9 @@
           </div>
         {/if}
 
-      {:else if activeSection === "categorical"}
+      {/if}
+      {#if show("categorical")}
+        {#if printAll}<h2 class="print-title">{$t('eda.tab.categorical')}</h2>{/if}
         {#if eda.categorical_stats.length === 0}
           <p style="color: #64748b;">{$t('eda.noCategorical')}</p>
         {:else}
@@ -428,7 +437,9 @@
           </div>
         {/if}
 
-      {:else if activeSection === "correlation"}
+      {/if}
+      {#if show("correlation")}
+        {#if printAll}<h2 class="print-title">{$t('eda.tab.correlation')}</h2>{/if}
         {#if !eda.correlation?.columns?.length || eda.correlation.columns.length < 2}
           <p style="color: #64748b;">{$t('eda.corrNeedMore')}</p>
         {:else}
@@ -441,7 +452,9 @@
           </p>
         {/if}
 
-      {:else if activeSection === "sample"}
+      {/if}
+      {#if show("sample")}
+        {#if printAll}<h2 class="print-title">{$t('eda.tab.sample')}</h2>{/if}
         <div class="sample-toolbar">
           <div class="sample-group">
             <span class="sample-label">{$t('eda.sample.rows')}</span>
