@@ -150,5 +150,21 @@
   "settings.infoTitle": "Manual de usuario",
   "settings.infoLoading": "Cargando manual...",
   "settings.infoError": "No se pudo cargar el manual.",
-  "settings.infoClose": "Cerrar"
+  "settings.infoClose": "Cerrar",
+  "tab.code": "Código",
+  "code.accessKey": "Clave de acceso a código",
+  "code.connecting": "Conectando...",
+  "code.connect": "Conectar",
+  "code.selectDataset": "Selecciona un dataset en el panel izquierdo.",
+  "code.hint": "El dataset activo está en la variable {dataset}. Asigna una tabla a {result} para ver o guardar el resultado. Tiempo máximo: {seconds} s. Ctrl + Enter para ejecutar.",
+  "code.imports": "Módulos permitidos: {list}.",
+  "code.editor": "Código Python",
+  "code.running": "Ejecutando...",
+  "code.run": "Ejecutar",
+  "code.datasetName": "Nombre del nuevo dataset",
+  "code.runSave": "Ejecutar y guardar como dataset",
+  "code.output": "Salida",
+  "code.saved": "Dataset creado: {name} ({rows} filas).",
+  "code.rows": "Mostrando {shown} de {total} filas.",
+  "code.invalidRequest": "Solicitud no válida."
 }

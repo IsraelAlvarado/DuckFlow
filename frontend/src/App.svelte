@@ -7,6 +7,7 @@
   import KagglePanel from './components/KagglePanel.svelte';
   import TransformPanel from './components/TransformPanel.svelte';
   import SqlPanel from './components/SqlPanel.svelte';
+  import CodePanel from './components/CodePanel.svelte';
   import TrainPanel from './components/TrainPanel.svelte';
   import ClusterPanel from './components/ClusterPanel.svelte';
   import ModelsPanel from './components/ModelsPanel.svelte';
@@ -402,7 +403,7 @@
 
   onMount(() => { refreshDatasets(); loadOptions(); });
 
-  const tabIds = ['eda', 'clean', 'transform', 'merge', 'train', 'cluster', 'models', 'dashboard', 'chart', 'kaggle', 'sql'];
+  const tabIds = ['eda', 'clean', 'transform', 'merge', 'train', 'cluster', 'models', 'dashboard', 'chart', 'kaggle', 'sql', 'code'];
 </script>
 
 {#if sidebarOpen}
@@ -672,6 +673,13 @@
           apiBase={API}
           selectedDatasetId={selectedDatasetId}
           on:refresh={refreshDatasets}
+        />
+
+      {:else if activeTab === 'code'}
+        <CodePanel
+          datasetId={selectedDatasetId}
+          apiBase={API}
+          on:imported={async (e) => { await refreshDatasets(); selectDataset(e.detail.id); }}
         />
 
       {:else if activeTab === 'sql'}

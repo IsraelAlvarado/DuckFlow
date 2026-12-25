@@ -22,6 +22,7 @@ load_dotenv()
 from core.store import load_all
 from routers import (
     clean,
+    code,
     cluster,
     dashboard,
     assistant,
@@ -66,6 +67,7 @@ app.include_router(clean.router,           prefix=PREFIX)
 app.include_router(merge.router,           prefix=PREFIX)
 app.include_router(transform.router,       prefix=PREFIX)
 app.include_router(sql.router,             prefix=PREFIX)
+app.include_router(code.router,            prefix=PREFIX)
 app.include_router(stats.router,           prefix=PREFIX)
 app.include_router(kaggle.router,          prefix=PREFIX)
 app.include_router(export_analysis.router, prefix=PREFIX)

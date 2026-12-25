@@ -90,6 +90,8 @@ Puedes guardar el resultado como un dataset nuevo (con el nombre que indiques) o
 - Eliminar valores atípicos (outliers) según un umbral.
 - Tabla pivote.
 
+**Código.** La pestaña Código ejecuta Python (pandas y numpy) sobre el dataset activo, que llega en la variable `df`. Si asignas una tabla a la variable `resultado`, se muestra y puedes guardarla como dataset nuevo con **Ejecutar y guardar como dataset**. La ejecución corre aislada, con límite de tiempo y memoria, sin red ni acceso a archivos, y solo permite los módulos que aparecen listados en la pestaña. Pide una clave de acceso configurada por el administrador.
+
 ## 6. Combinar datasets
 
 La pestaña **Combinar** une dos datasets con una operación JOIN, como en una base de datos.

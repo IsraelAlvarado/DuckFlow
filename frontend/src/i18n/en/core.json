@@ -150,5 +150,21 @@
   "settings.infoTitle": "User manual",
   "settings.infoLoading": "Loading manual...",
   "settings.infoError": "The manual could not be loaded.",
-  "settings.infoClose": "Close"
+  "settings.infoClose": "Close",
+  "tab.code": "Code",
+  "code.accessKey": "Code access key",
+  "code.connecting": "Connecting...",
+  "code.connect": "Connect",
+  "code.selectDataset": "Select a dataset in the left panel.",
+  "code.hint": "The active dataset is in the variable {dataset}. Assign a table to {result} to view or save the result. Time limit: {seconds} s. Ctrl + Enter to run.",
+  "code.imports": "Allowed modules: {list}.",
+  "code.editor": "Python code",
+  "code.running": "Running...",
+  "code.run": "Run",
+  "code.datasetName": "New dataset name",
+  "code.runSave": "Run and save as dataset",
+  "code.output": "Output",
+  "code.saved": "Dataset created: {name} ({rows} rows).",
+  "code.rows": "Showing {shown} of {total} rows.",
+  "code.invalidRequest": "Invalid request."
 }

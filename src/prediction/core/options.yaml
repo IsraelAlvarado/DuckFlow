@@ -141,6 +141,25 @@ remote:
   user_agent: DuckFlow/1.0
   json_path_hint: data.items
 
+code:
+  dataset_var: df
+  result_var: resultado
+  timeout: 20
+  memory_mb: 2048
+  max_file_mb: 100
+  max_code_chars: 20000
+  max_output_chars: 20000
+  max_preview_rows: 200
+  max_concurrent: 2
+  allowed_imports: [pandas, numpy, math, statistics, re, json, datetime, collections, itertools, functools, string, decimal, fractions, random, scipy, sklearn]
+  read_paths: [/usr/share/zoneinfo, /etc/localtime, /proc/cpuinfo, /proc/meminfo, /sys/devices/system/cpu, /dev/urandom]
+  blocked_events: [socket., subprocess., os.system, os.exec, os.fork, os.posix_spawn, os.spawn, os.kill, os.putenv, os.symlink, os.link, ctypes., shutil.chown, pty., fcntl., mmap.]
+  template: |
+    # El dataset activo está en la variable df (pandas) y también están pd y np.
+    # Para obtener una tabla de resultado, asígnala a la variable resultado.
+    resultado = df.describe(include="all").reset_index()
+    print(df.shape)
+
 ai:
   provider: gemini
   max_question_chars: 500

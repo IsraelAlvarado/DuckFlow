@@ -4,21 +4,20 @@ routers/sql.py — Gestor SQL para TiDB, MySQL y MariaDB.
 from __future__ import annotations
 
 import datetime as dt
-import hmac
 import os
 import ssl
 from contextlib import contextmanager
 from decimal import Decimal
 from typing import Any, Iterator, List, Optional, Tuple
-from urllib.parse import urlsplit
 
 import pandas as pd
 import pymysql
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from core import ai
+from core.access import key_checker
 from core.config import OPTIONS
 from core.store import register
 
@@ -29,25 +28,7 @@ CONNECTIONS = {
 }
 
 
-LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
-LOCAL_KEY = "local"
-
-
-def _is_local(request: Request) -> bool:
-    if not request.client or request.client.host not in LOCAL_HOSTS:
-        return False
-    if "x-forwarded-for" in request.headers:
-        return False
-    urls = [f"//{request.headers.get('host', '')}", request.headers.get("origin")]
-    return all(urlsplit(url).hostname in LOCAL_HOSTS for url in urls if url)
-
-
-def _check_key(request: Request, x_sql_key: str = Header(default="")) -> None:
-    expected = os.getenv("SQL_ACCESS_KEY") or (LOCAL_KEY if _is_local(request) else "")
-    if not expected:
-        raise HTTPException(503, "Define SQL_ACCESS_KEY en el servidor para habilitar el gestor SQL.")
-    if not hmac.compare_digest(x_sql_key.encode(), expected.encode()):
-        raise HTTPException(401, "Clave de acceso SQL incorrecta.")
+_check_key = key_checker("SQL_ACCESS_KEY", "X-SQL-Key", "el gestor SQL")
 
 
 router = APIRouter(prefix="/sql", dependencies=[Depends(_check_key)])
