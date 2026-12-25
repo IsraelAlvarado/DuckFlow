@@ -40,7 +40,7 @@ class Run(BaseModel):
 
 def _limits() -> None:
     memory = CONFIG["memory_mb"] * 1024 * 1024
-    resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
+    resource.setrlimit(resource.RLIMIT_DATA, (memory, memory))
     resource.setrlimit(resource.RLIMIT_CPU, (CONFIG["timeout"], CONFIG["timeout"]))
     size = CONFIG["max_file_mb"] * 1024 * 1024
     resource.setrlimit(resource.RLIMIT_FSIZE, (size, size))
@@ -61,7 +61,7 @@ def _execute(df: pd.DataFrame, code: str) -> Dict[str, Any]:
             try:
                 proc = subprocess.run(
                     [sys.executable, "-I", str(RUNNER), work],
-                    cwd=work, env={"PATH": os.defpath, "HOME": work, "TMPDIR": work, "MPLCONFIGDIR": work},
+                    cwd=work, env={"PATH": os.defpath, "HOME": work, "TMPDIR": work, "MPLCONFIGDIR": work, **{k: str(v) for k, v in CONFIG["env"].items()}},
                     stdin=subprocess.DEVNULL, capture_output=True, timeout=CONFIG["timeout"] + 5,
                     preexec_fn=_limits,
                 )

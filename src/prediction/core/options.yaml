@@ -145,7 +145,8 @@ code:
   dataset_var: df
   result_var: resultado
   timeout: 20
-  memory_mb: 2048
+  memory_mb: 3072
+  env: {OPENBLAS_NUM_THREADS: 1, OMP_NUM_THREADS: 1, MKL_NUM_THREADS: 1, NUMEXPR_NUM_THREADS: 1, ARROW_DEFAULT_MEMORY_POOL: system}
   max_file_mb: 100
   max_code_chars: 20000
   max_output_chars: 20000

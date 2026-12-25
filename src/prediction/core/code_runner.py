@@ -20,7 +20,7 @@ import pandas as pd
 for name in config["allowed_imports"]:
     try:
         __import__(name)
-    except ImportError:
+    except Exception:
         pass
 
 read_roots = {work}
