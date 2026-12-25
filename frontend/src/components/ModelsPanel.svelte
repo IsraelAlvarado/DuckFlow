@@ -1,5 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher, onMount } from 'svelte';
+  import { t } from '../state/i18n';
+  import { settings } from '../state/settings';
   import './styles/TrainPanel.css';
   import './styles/ModelsPanel.css';
 
@@ -52,7 +54,7 @@
     let data: any = null;
     try { data = await res.json(); } catch { /* sin cuerpo JSON */ }
     if (!res.ok) {
-      throw new Error(typeof data?.detail === 'string' ? data.detail : `El servidor respondió con el error ${res.status}.`);
+      throw new Error(typeof data?.detail === 'string' ? data.detail : $t('models.serverError', { status: res.status }));
     }
     return data;
   }
@@ -79,7 +81,7 @@
     fileName = '';
     mode = 'dataset';
     saveEnabled = false;
-    saveName = `${model.name} - predicciones`;
+    saveName = $t('models.saveNameDefault', { name: model.name });
   }
 
   async function removeModel(id: string): Promise<void> {
@@ -137,8 +139,10 @@
   const topMetrics = (model: any): [string, number][] =>
     cfg.metric_keys.filter((k: string) => k in model.metrics).slice(0, 3).map((k: string) => [k, model.metrics[k]]);
 
-  const formatDate = (iso: string): string =>
-    new Date(iso).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' });
+  $: formatDate = (iso: string): string =>
+    new Date(iso).toLocaleString($settings.language, { dateStyle: 'medium', timeStyle: 'short' });
+
+  const statKeys = ['min', 'max', 'mean', 'median'];
 
   const isPrediction = (column: string): boolean =>
     column === result.prediction_column || column.startsWith(cfg.probability_prefix);
@@ -161,25 +165,25 @@
 
 <div class="train-panel">
   {#if !cfg}
-    <div class="empty-state"><p>Cargando configuración...</p></div>
+    <div class="empty-state"><p>{$t('models.loadingConfig')}</p></div>
   {:else}
     <div class="scroll-area">
       <div class="card">
         <div class="card-header-row">
           <div>
-            <h3 class="card-title">Modelos guardados</h3>
+            <h3 class="card-title">{$t('models.title')}</h3>
             <p class="card-desc">
-              Guarda un modelo desde Entrenar y úsalo aquí para predecir con datos nuevos.
+              {$t('models.desc')}
             </p>
           </div>
-          <button class="tiny-btn" on:click={loadModels}>Actualizar</button>
+          <button class="tiny-btn" on:click={loadModels}>{$t('models.refresh')}</button>
         </div>
 
         {#if loadingList}
-          <p class="muted-text">Cargando modelos...</p>
+          <p class="muted-text">{$t('models.loading')}</p>
         {:else if !models.length}
           <p class="muted-text">
-            Aún no hay modelos guardados. Entrena modelos en la pestaña Entrenar y pulsa «Guardar modelo» en la tabla de comparación.
+            {$t('models.empty')}
           </p>
         {:else}
           <div class="md-grid">
@@ -187,10 +191,10 @@
               <div class="md-card" class:md-card-active={m.id === selectedId}>
                 <div class="md-card-head">
                   <strong class="md-name" title={m.name}>{m.name}</strong>
-                  <span class="md-badge">{m.task === 'classification' ? 'Clasificación' : 'Regresión'}</span>
+                  <span class="md-badge">{m.task === 'classification' ? $t('models.classification') : $t('models.regression')}</span>
                 </div>
-                <p class="md-meta">Objetivo: <strong>{m.target}</strong></p>
-                <p class="md-meta">{m.label} · {m.dataset_name ?? 'dataset eliminado'}</p>
+                <p class="md-meta">{$t('models.target')} <strong>{m.target}</strong></p>
+                <p class="md-meta">{m.label} · {m.dataset_name ?? $t('models.datasetDeleted')}</p>
                 <p class="md-meta">{formatDate(m.created_at)} · {m.size_kb} KB</p>
                 <div class="md-metrics">
                   {#each topMetrics(m) as [key, value]}
@@ -198,12 +202,12 @@
                   {/each}
                 </div>
                 <div class="md-actions">
-                  <button class="tiny-btn md-primary" on:click={() => selectModel(m)}>Usar</button>
+                  <button class="tiny-btn md-primary" on:click={() => selectModel(m)}>{$t('models.use')}</button>
                   <button class="tiny-btn"
-                    on:click={() => window.open(`${apiBase}/api/v1/models/${m.id}/download`, '_blank')}>Descargar</button>
+                    on:click={() => window.open(`${apiBase}/api/v1/models/${m.id}/download`, '_blank')}>{$t('models.download')}</button>
                   <button class="tiny-btn md-danger" on:click={() => removeModel(m.id)}
                     on:blur={() => (confirmDelete = null)}>
-                    {confirmDelete === m.id ? 'Confirmar' : 'Eliminar'}
+                    {confirmDelete === m.id ? $t('models.confirm') : $t('models.delete')}
                   </button>
                 </div>
               </div>
@@ -214,42 +218,42 @@
 
       {#if selected}
         <div class="card">
-          <h3 class="card-title">Predecir con «{selected.name}»</h3>
+          <h3 class="card-title">{$t('models.predictWith', { name: selected.name })}</h3>
           <p class="card-desc">
-            El modelo necesita estas columnas: {required.join(', ')}.
-            {selected.task === 'classification' ? 'Devolverá la clase y la probabilidad de cada una.' : 'Devolverá un valor numérico.'}
+            {$t('models.needsColumns', { columns: required.join(', ') })}
+            {selected.task === 'classification' ? $t('models.returnsClass') : $t('models.returnsNumber')}
           </p>
           <div class="tab-bar md-modes" role="tablist">
             <button class="tab-btn" class:tab-active={mode === 'dataset'} role="tab"
-              aria-selected={mode === 'dataset'} on:click={() => setMode('dataset')}>Dataset cargado</button>
+              aria-selected={mode === 'dataset'} on:click={() => setMode('dataset')}>{$t('models.modeDataset')}</button>
             <button class="tab-btn" class:tab-active={mode === 'file'} role="tab"
-              aria-selected={mode === 'file'} on:click={() => setMode('file')}>Archivo nuevo</button>
+              aria-selected={mode === 'file'} on:click={() => setMode('file')}>{$t('models.modeFile')}</button>
             <button class="tab-btn" class:tab-active={mode === 'manual'} role="tab"
-              aria-selected={mode === 'manual'} on:click={() => setMode('manual')}>Una fila manual</button>
+              aria-selected={mode === 'manual'} on:click={() => setMode('manual')}>{$t('models.modeManual')}</button>
           </div>
 
           {#if mode === 'dataset'}
             {#if !datasets.length}
-              <p class="warn-text">No hay datasets cargados.</p>
+              <p class="warn-text">{$t('models.noDatasets')}</p>
             {:else}
               <div class="field">
-                <label class="field-label" for="md-dataset">Dataset</label>
+                <label class="field-label" for="md-dataset">{$t('models.dataset')}</label>
                 <select id="md-dataset" class="select" bind:value={datasetId}>
                   {#each compatible as d}
-                    <option value={d.id}>{d.name} ({d.total_rows.toLocaleString()} filas){d.missing.length ? ' - incompatible' : ''}</option>
+                    <option value={d.id}>{$t(d.missing.length ? 'models.datasetOptionIncompatible' : 'models.datasetOption', { name: d.name, rows: d.total_rows.toLocaleString($settings.language) })}</option>
                   {/each}
                 </select>
               </div>
               {#if chosen?.missing.length}
-                <p class="warn-text">A este dataset le faltan las columnas: {chosen.missing.join(', ')}.</p>
+                <p class="warn-text">{$t('models.missingColumns', { columns: chosen.missing.join(', ') })}</p>
               {/if}
             {/if}
           {:else if mode === 'file'}
             <div class="field">
-              <label class="field-label" for="md-file">Archivo con las columnas requeridas</label>
+              <label class="field-label" for="md-file">{$t('models.fileLabel')}</label>
               <input id="md-file" class="input" type="file" accept={acceptTypes} bind:this={fileInput}
                 on:change={() => (fileName = fileInput?.files?.[0]?.name ?? '')} />
-              <p class="md-hint">El separador, la codificación y los decimales se detectan automáticamente. Si trae la columna objetivo, se calcula el desempeño real.</p>
+              <p class="md-hint">{$t('models.fileHint')}</p>
             </div>
           {:else}
             <div class="md-form">
@@ -258,13 +262,13 @@
                   <label class="field-label" for={`md-in-${input.name}`}>{input.name}</label>
                   {#if input.kind === 'number'}
                     <input id={`md-in-${input.name}`} class="input" type="number" step="any"
-                      placeholder={input.median != null ? `Vacío = ${Number(input.median.toFixed(2))} (mediana)` : ''}
+                      placeholder={input.median != null ? $t('models.emptyMedian', { value: Number(input.median.toFixed(2)) }) : ''}
                       bind:value={values[input.name]} />
                   {:else if input.kind === 'boolean'}
                     <select id={`md-in-${input.name}`} class="select" bind:value={values[input.name]}>
-                      <option value="">Sin indicar</option>
-                      <option value="true">Sí</option>
-                      <option value="false">No</option>
+                      <option value="">{$t('models.unspecified')}</option>
+                      <option value="true">{$t('models.yes')}</option>
+                      <option value="false">{$t('models.no')}</option>
                     </select>
                   {:else if input.truncated}
                     <input id={`md-in-${input.name}`} class="input" type="text" list={`md-list-${input.name}`}
@@ -274,7 +278,7 @@
                     </datalist>
                   {:else}
                     <select id={`md-in-${input.name}`} class="select" bind:value={values[input.name]}>
-                      <option value="">Sin indicar</option>
+                      <option value="">{$t('models.unspecified')}</option>
                       {#each input.options as o}<option value={o}>{o}</option>{/each}
                     </select>
                   {/if}
@@ -286,18 +290,18 @@
           {#if mode !== 'manual'}
             <label class="check-label md-save">
               <input type="checkbox" bind:checked={saveEnabled} />
-              Guardar el resultado como nuevo dataset
+              {$t('models.saveResult')}
             </label>
             {#if saveEnabled}
               <div class="field">
-                <label class="field-label" for="md-save">Nombre del dataset</label>
+                <label class="field-label" for="md-save">{$t('models.datasetName')}</label>
                 <input id="md-save" class="input" type="text" bind:value={saveName} />
               </div>
             {/if}
           {/if}
 
           <button class="run-btn md-run" disabled={!canRun} on:click={run}>
-            {running ? 'Calculando...' : 'Predecir'}
+            {running ? $t('models.calculating') : $t('models.predict')}
           </button>
         </div>
       {/if}
@@ -307,7 +311,7 @@
       {#if result && selected}
         {#if mode === 'manual' && result.rows[0]}
           <div class="md-hero">
-            <span class="md-hero-label">Predicción para {selected.target}</span>
+            <span class="md-hero-label">{$t('models.predictionFor', { target: selected.target })}</span>
             <strong class="md-hero-value">{cell(result.rows[0][result.prediction_column])}</strong>
             {#if probabilities.length}
               <div class="md-dist">
@@ -323,27 +327,27 @@
           </div>
         {:else}
           <div class="kpi-row">
-            <div class="kpi"><div class="kpi-val">{result.total.toLocaleString()}</div><div class="kpi-label">Filas predichas</div></div>
+            <div class="kpi"><div class="kpi-val">{result.total.toLocaleString($settings.language)}</div><div class="kpi-label">{$t('models.rowsPredicted')}</div></div>
             {#if selected.task === 'regression'}
               {#each Object.entries(result.summary) as [key, value]}
-                <div class="kpi"><div class="kpi-val">{Number(value).toLocaleString('es', { maximumFractionDigits: 2 })}</div><div class="kpi-label">{({ min: 'Mínimo', max: 'Máximo', mean: 'Promedio', median: 'Mediana' } as Record<string, string>)[key] ?? key}</div></div>
+                <div class="kpi"><div class="kpi-val">{Number(value).toLocaleString($settings.language, { maximumFractionDigits: 2 })}</div><div class="kpi-label">{statKeys.includes(key) ? $t(`models.stat.${key}`) : key}</div></div>
               {/each}
             {/if}
             {#if result.evaluation}
               {#each Object.entries(result.evaluation).filter(([k]) => k !== 'rows') as [key, value]}
-                <div class="kpi"><div class="kpi-val">{formatMetric(key, Number(value))}</div><div class="kpi-label">{cfg.metric_labels[key] ?? key} frente a «{selected.target}» ({result.evaluation.rows} filas)</div></div>
+                <div class="kpi"><div class="kpi-val">{formatMetric(key, Number(value))}</div><div class="kpi-label">{$t('models.versusTarget', { metric: cfg.metric_labels[key] ?? key, target: selected.target, rows: result.evaluation.rows })}</div></div>
               {/each}
             {/if}
           </div>
           {#if distribution.length}
             <div class="card">
-              <h3 class="card-title">Distribución de las predicciones</h3>
+              <h3 class="card-title">{$t('models.distribution')}</h3>
               <div class="md-dist">
                 {#each distribution as d}
                   <div class="md-dist-row">
                     <span class="md-dist-label">{d.label}</span>
                     <div class="md-dist-bar"><div style="width: {d.pct}%"></div></div>
-                    <span class="md-dist-pct">{d.count.toLocaleString()} ({d.pct.toFixed(1)}%)</span>
+                    <span class="md-dist-pct">{d.count.toLocaleString($settings.language)} ({d.pct.toFixed(1)}%)</span>
                   </div>
                 {/each}
               </div>
@@ -353,15 +357,14 @@
 
         {#if totalImputed}
           <p class="warn-text">
-            Se reemplazaron por la mediana del entrenamiento {totalImputed} valor(es) vacíos o inválidos:
-            {Object.entries(result.imputed).map(([c, n]) => `${c} (${n})`).join(', ')}.
+            {$t('models.imputed', { total: totalImputed, list: Object.entries(result.imputed).map(([c, n]) => `${c} (${n})`).join(', ') })}
           </p>
         {/if}
 
         <div class="card">
-          <h3 class="card-title">Resultados</h3>
+          <h3 class="card-title">{$t('models.results')}</h3>
           {#if result.total > result.rows.length}
-            <p class="card-desc">Mostrando {result.rows.length} de {result.total.toLocaleString()} filas. Guarda el resultado como dataset para verlas todas.</p>
+            <p class="card-desc">{$t('models.showing', { shown: result.rows.length, total: result.total.toLocaleString($settings.language) })}</p>
           {/if}
           <div class="table-wrap">
             <table class="data-table">
@@ -379,8 +382,8 @@
 
         {#if result.saved}
           <div class="success-box">
-            Resultados guardados como <strong>{result.saved.name}</strong>.
-            <button class="link-btn" on:click={() => dispatch('selectDataset', { id: result.saved.id })}>Ver dataset</button>
+            {$t('models.savedPre')} <strong>{result.saved.name}</strong>.
+            <button class="link-btn" on:click={() => dispatch('selectDataset', { id: result.saved.id })}>{$t('models.viewDataset')}</button>
           </div>
         {/if}
       {/if}

@@ -1,0 +1,8 @@
+{
+  "optimize.title": "Optimizar hiperparametros",
+  "optimize.method": "Metodo",
+  "optimize.random": "Busqueda aleatoria",
+  "optimize.grid": "Busqueda en malla",
+  "optimize.iterations": "Combinaciones por modelo",
+  "optimize.scoring": "Metrica a optimizar"
+}

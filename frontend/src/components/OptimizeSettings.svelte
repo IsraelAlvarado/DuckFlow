@@ -1,5 +1,6 @@
 <script lang="ts">
   import './styles/OptimizeSettings.css';
+  import { t } from '../state/i18n';
 
   export let models: Record<string, { label: string; search?: Record<string, unknown[]> }> = {};
   export let selected: string[] = [];
@@ -47,26 +48,26 @@
 <div class="card">
   <label class="opt-toggle">
     <input type="checkbox" bind:checked={enabled} />
-    <span class="card-title">Optimizar hiperparametros</span>
+    <span class="card-title">{$t('optimize.title')}</span>
   </label>
 
   {#if enabled}
     <div class="opt-grid">
       <label class="field">
-        <span class="field-label">Metodo</span>
+        <span class="field-label">{$t('optimize.method')}</span>
         <select class="select" bind:value={method}>
-          <option value="random">Busqueda aleatoria</option>
-          <option value="grid">Busqueda en malla</option>
+          <option value="random">{$t('optimize.random')}</option>
+          <option value="grid">{$t('optimize.grid')}</option>
         </select>
       </label>
       {#if method === 'random'}
         <label class="field">
-          <span class="field-label">Combinaciones por modelo</span>
+          <span class="field-label">{$t('optimize.iterations')}</span>
           <input class="input" type="number" min="1" max={maxIterations} bind:value={iterations} />
         </label>
       {/if}
       <label class="field">
-        <span class="field-label">Metrica a optimizar</span>
+        <span class="field-label">{$t('optimize.scoring')}</span>
         <select class="select" bind:value={scoring}>
           {#each scoringOptions as option}<option value={option}>{option}</option>{/each}
         </select>

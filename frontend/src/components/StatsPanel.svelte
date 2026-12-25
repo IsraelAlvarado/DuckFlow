@@ -1,5 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
+  import { t } from '../state/i18n';
+  import { settings } from '../state/settings';
   import './styles/StatsPanel.css';
 
   interface DatasetMeta {
@@ -80,13 +82,7 @@
     }
   }
 
-  const TESTS = [
-    { value: 'outliers',  label: 'Outliers'      },
-    { value: 'normality', label: 'Normalidad'     },
-    { value: 'ttest',     label: 'T-Test'         },
-    { value: 'chi2',      label: 'Chi-Cuadrado'   },
-    { value: 'anova',     label: 'ANOVA'           },
-  ];
+  const TESTS = ['outliers', 'normality', 'ttest', 'chi2', 'anova'];
 
   function sigColor(sig: boolean): string {
     return sig ? '#166534' : '#92400e';
@@ -99,25 +95,25 @@
 <div class="stats-panel">
   {#if !datasetId}
     <div class="empty-state">
-      <p>Selecciona un dataset para ejecutar tests estadisticos.</p>
+      <p>{$t('stats.selectDataset')}</p>
     </div>
   {:else}
     <h3 class="panel-title">
-      Analisis estadistico
+      {$t('stats.title')}
       <span class="panel-subtitle">{datasetMeta?.name}</span>
     </h3>
     <p class="panel-desc">
-      Ejecuta tests estadisticos para validar supuestos y descubrir patrones en tus datos.
+      {$t('stats.desc')}
     </p>
 
     <div class="test-selector">
-      {#each TESTS as t}
+      {#each TESTS as id}
         <button
           class="test-btn"
-          class:test-btn-active={test === t.value}
-          on:click={() => { test = t.value; result = null; error = ''; }}
+          class:test-btn-active={test === id}
+          on:click={() => { test = id; result = null; error = ''; }}
         >
-          {t.label}
+          {$t(`stats.test.${id}`)}
         </button>
       {/each}
     </div>
@@ -125,49 +121,48 @@
     <div class="config-card">
 
       {#if test === 'outliers'}
-        <h4 class="section-h4">Deteccion de valores atipicos</h4>
-        <p class="section-desc">Identifica valores que se alejan significativamente del resto de la distribucion.</p>
+        <h4 class="section-h4">{$t('stats.outliers.title')}</h4>
+        <p class="section-desc">{$t('stats.outliers.desc')}</p>
         <div class="grid-3">
           <div class="field">
-            <label class="field-label" for="out-col">Columna</label>
+            <label class="field-label" for="out-col">{$t('stats.column')}</label>
             <select id="out-col" class="select" bind:value={outCol}>
               {#each numCols as col}<option value={col}>{col}</option>{/each}
             </select>
           </div>
           <div class="field">
-            <label class="field-label" for="out-method">Metodo</label>
+            <label class="field-label" for="out-method">{$t('stats.method')}</label>
             <select id="out-method" class="select" bind:value={outMethod}>
-              <option value="iqr">IQR (rango intercuartilico)</option>
-              <option value="zscore">Z-Score</option>
+              <option value="iqr">{$t('stats.method.iqr')}</option>
+              <option value="zscore">{$t('stats.method.zscore')}</option>
             </select>
           </div>
           <div class="field">
-            <label class="field-label" for="out-threshold">Umbral</label>
+            <label class="field-label" for="out-threshold">{$t('stats.threshold')}</label>
             <input id="out-threshold" type="number" class="input" bind:value={outThreshold} step="0.1" min="0.5" max="10" />
           </div>
         </div>
 
       {:else if test === 'normality'}
-        <h4 class="section-h4">Test de normalidad (Shapiro-Wilk)</h4>
+        <h4 class="section-h4">{$t('stats.normality.title')}</h4>
         <p class="section-desc">
-          Verifica si una variable sigue una distribucion normal. El test es preciso hasta ~5000 muestras.<br/>
-          H0: los datos son normales. Si p &lt; 0.05, se rechaza H0.
+          {$t('stats.normality.desc1')}<br/>
+          {$t('stats.normality.desc2')}
         </p>
         <div class="field">
-          <label class="field-label" for="norm-col">Columna</label>
+          <label class="field-label" for="norm-col">{$t('stats.column')}</label>
           <select id="norm-col" class="select" bind:value={normCol}>
             {#each numCols as col}<option value={col}>{col}</option>{/each}
           </select>
         </div>
 
       {:else if test === 'ttest'}
-        <h4 class="section-h4">T-Test independiente</h4>
+        <h4 class="section-h4">{$t('stats.ttest.title')}</h4>
         <p class="section-desc">
-          Compara las medias de dos grupos o dos columnas para determinar si la diferencia es estadisticamente significativa.
-          H0: las medias son iguales.
+          {$t('stats.ttest.desc')}
         </p>
         <div class="field">
-          <label class="field-label" for="ttest-col">Columna numerica</label>
+          <label class="field-label" for="ttest-col">{$t('stats.ttest.numCol')}</label>
           <select id="ttest-col" class="select" bind:value={ttestCol}>
             {#each numCols as col}<option value={col}>{col}</option>{/each}
           </select>
@@ -175,24 +170,24 @@
         <div class="radio-row">
           <label class="radio-label">
             <input type="radio" name="ttestMode" value="group" bind:group={ttestMode} />
-            Comparar por columna de grupo
+            {$t('stats.ttest.byGroup')}
           </label>
           <label class="radio-label">
             <input type="radio" name="ttestMode" value="col2" bind:group={ttestMode} />
-            Comparar dos columnas
+            {$t('stats.ttest.twoCols')}
           </label>
         </div>
         {#if ttestMode === 'group'}
           <div class="field">
-            <label class="field-label" for="ttest-group-col">Columna de grupos</label>
+            <label class="field-label" for="ttest-group-col">{$t('stats.ttest.groupCol')}</label>
             <select id="ttest-group-col" class="select" bind:value={ttestGroupCol}>
               {#each catCols as col}<option value={col}>{col}</option>{/each}
             </select>
           </div>
-          <p class="hint">Se usaran los primeros 2 grupos unicos encontrados.</p>
+          <p class="hint">{$t('stats.ttest.groupHint')}</p>
         {:else}
           <div class="field">
-            <label class="field-label" for="ttest-col2">Segunda columna</label>
+            <label class="field-label" for="ttest-col2">{$t('stats.ttest.secondCol')}</label>
             <select id="ttest-col2" class="select" bind:value={ttestCol2}>
               {#each numCols.filter(c => c !== ttestCol) as col}<option value={col}>{col}</option>{/each}
             </select>
@@ -200,20 +195,20 @@
         {/if}
 
       {:else if test === 'chi2'}
-        <h4 class="section-h4">Test Chi-Cuadrado (independencia)</h4>
+        <h4 class="section-h4">{$t('stats.chi2.title')}</h4>
         <p class="section-desc">
-          Evalua si dos variables categoricas son independientes entre si.<br/>
-          H0: las variables son independientes. Si p &lt; 0.05 existe asociacion.
+          {$t('stats.chi2.desc1')}<br/>
+          {$t('stats.chi2.desc2')}
         </p>
         <div class="grid-2">
           <div class="field">
-            <label class="field-label" for="chi2-col1">Variable 1</label>
+            <label class="field-label" for="chi2-col1">{$t('stats.chi2.var1')}</label>
             <select id="chi2-col1" class="select" bind:value={chi2Col1}>
               {#each catCols as col}<option value={col}>{col}</option>{/each}
             </select>
           </div>
           <div class="field">
-            <label class="field-label" for="chi2-col2">Variable 2</label>
+            <label class="field-label" for="chi2-col2">{$t('stats.chi2.var2')}</label>
             <select id="chi2-col2" class="select" bind:value={chi2Col2}>
               {#each catCols.filter(c => c !== chi2Col1) as col}<option value={col}>{col}</option>{/each}
             </select>
@@ -221,20 +216,20 @@
         </div>
 
       {:else if test === 'anova'}
-        <h4 class="section-h4">ANOVA de un factor</h4>
+        <h4 class="section-h4">{$t('stats.anova.title')}</h4>
         <p class="section-desc">
-          Compara las medias de 3 o mas grupos para detectar diferencias significativas.<br/>
-          H0: todas las medias de grupo son iguales. Si p &lt; 0.05, al menos un grupo difiere.
+          {$t('stats.anova.desc1')}<br/>
+          {$t('stats.anova.desc2')}
         </p>
         <div class="grid-2">
           <div class="field">
-            <label class="field-label" for="anova-col">Variable numerica</label>
+            <label class="field-label" for="anova-col">{$t('stats.anova.numVar')}</label>
             <select id="anova-col" class="select" bind:value={anovaCol}>
               {#each numCols as col}<option value={col}>{col}</option>{/each}
             </select>
           </div>
           <div class="field">
-            <label class="field-label" for="anova-group-col">Variable de grupos</label>
+            <label class="field-label" for="anova-group-col">{$t('stats.anova.groupVar')}</label>
             <select id="anova-group-col" class="select" bind:value={anovaGroupCol}>
               {#each catCols as col}<option value={col}>{col}</option>{/each}
             </select>
@@ -244,7 +239,7 @@
     </div>
 
     <button class="run-btn" class:run-btn-loading={loading} on:click={runTest} disabled={loading}>
-      {loading ? 'Ejecutando...' : 'Ejecutar Test'}
+      {loading ? $t('stats.running') : $t('stats.run')}
     </button>
 
     {#if error}
@@ -254,13 +249,13 @@
     {#if result}
       <div class="result-card">
         <div class="result-header">
-          <h4 class="result-title">Resultados — {result.test}</h4>
+          <h4 class="result-title">{$t('stats.results', { test: result.test })}</h4>
           {#if result.significant !== undefined}
             <span
               class="sig-badge"
               style="background:{sigBg(result.significant)}; color:{sigColor(result.significant)};"
             >
-              {result.significant ? 'Significativo (p < 0.05)' : 'No significativo (p >= 0.05)'}
+              {result.significant ? $t('stats.significant') : $t('stats.notSignificant')}
             </span>
           {/if}
         </div>
@@ -273,55 +268,55 @@
           {#if result.statistic !== undefined}
             <div class="kpi-box">
               <div class="kpi-val">{result.statistic}</div>
-              <div class="kpi-label">Estadistico</div>
+              <div class="kpi-label">{$t('stats.kpi.statistic')}</div>
             </div>
           {/if}
           {#if result.p_value !== undefined}
             <div class="kpi-box">
               <div class="kpi-val" style="color:{result.p_value < 0.05 ? '#059669' : '#d97706'};">{result.p_value}</div>
-              <div class="kpi-label">p-valor</div>
+              <div class="kpi-label">{$t('stats.kpi.pValue')}</div>
             </div>
           {/if}
           {#if result.n !== undefined}
             <div class="kpi-box">
-              <div class="kpi-val">{result.n.toLocaleString()}</div>
-              <div class="kpi-label">N muestras</div>
+              <div class="kpi-val">{result.n.toLocaleString($settings.language)}</div>
+              <div class="kpi-label">{$t('stats.kpi.n')}</div>
             </div>
           {/if}
           {#if result.n_outliers !== undefined}
             <div class="kpi-box">
               <div class="kpi-val" style="color:{result.n_outliers > 0 ? '#d97706' : '#059669'};">{result.n_outliers}</div>
-              <div class="kpi-label">Outliers</div>
+              <div class="kpi-label">{$t('stats.kpi.outliers')}</div>
             </div>
           {/if}
           {#if result.pct_outliers !== undefined}
             <div class="kpi-box">
               <div class="kpi-val">{result.pct_outliers}%</div>
-              <div class="kpi-label">% Outliers</div>
+              <div class="kpi-label">{$t('stats.kpi.pctOutliers')}</div>
             </div>
           {/if}
           {#if result.normal !== undefined}
             <div class="kpi-box">
-              <div class="kpi-val" style="color:{result.normal ? '#059669' : '#ef4444'};">{result.normal ? 'Si' : 'No'}</div>
-              <div class="kpi-label">Normal?</div>
+              <div class="kpi-val" style="color:{result.normal ? '#059669' : '#ef4444'};">{result.normal ? $t('stats.yes') : $t('stats.no')}</div>
+              <div class="kpi-label">{$t('stats.kpi.normal')}</div>
             </div>
           {/if}
           {#if result.skewness !== undefined}
             <div class="kpi-box">
               <div class="kpi-val">{result.skewness}</div>
-              <div class="kpi-label">Asimetria</div>
+              <div class="kpi-label">{$t('stats.kpi.skewness')}</div>
             </div>
           {/if}
           {#if result.kurtosis !== undefined}
             <div class="kpi-box">
               <div class="kpi-val">{result.kurtosis}</div>
-              <div class="kpi-label">Curtosis</div>
+              <div class="kpi-label">{$t('stats.kpi.kurtosis')}</div>
             </div>
           {/if}
           {#if result.degrees_of_freedom !== undefined}
             <div class="kpi-box">
               <div class="kpi-val">{result.degrees_of_freedom}</div>
-              <div class="kpi-label">Grados libertad</div>
+              <div class="kpi-label">{$t('stats.kpi.df')}</div>
             </div>
           {/if}
         </div>
@@ -329,11 +324,11 @@
         {#if result.lower_bound !== undefined}
           <div class="five-grid">
             {#each [
-              { l:'Min',     v: result.stats?.min    },
+              { l: $t('stats.five.min'),     v: result.stats?.min    },
               { l:'Q1',      v: result.stats?.q1     },
-              { l:'Mediana', v: result.stats?.median  },
+              { l: $t('stats.five.median'), v: result.stats?.median  },
               { l:'Q3',      v: result.stats?.q3     },
-              { l:'Max',     v: result.stats?.max    },
+              { l: $t('stats.five.max'),     v: result.stats?.max    },
             ] as s}
               <div class="mini-kpi">
                 <div class="mini-val">{s.v}</div>
@@ -341,9 +336,9 @@
               </div>
             {/each}
           </div>
-          <p class="hint">Limites de deteccion: [{result.lower_bound}, {result.upper_bound}]</p>
+          <p class="hint">{$t('stats.bounds', { lower: result.lower_bound, upper: result.upper_bound })}</p>
           {#if result.sample_outliers?.length}
-            <p class="subsection-title">Muestra de outliers:</p>
+            <p class="subsection-title">{$t('stats.outlierSample')}</p>
             <div class="outlier-chips">
               {#each result.sample_outliers.slice(0, 20) as v}
                 <span class="chip">{v}</span>
@@ -356,9 +351,9 @@
           <div class="grid-2" style="margin-top:8px;">
             {#each [result.group_1, result.group_2] as g}
               <div class="group-box">
-                <p class="group-title">Grupo: {g.label}</p>
+                <p class="group-title">{$t('stats.group', { label: g.label })}</p>
                 <div class="grid-3">
-                  {#each [{ l:'N', v: g.n }, { l:'Media', v: g.mean }, { l:'Std', v: g.std }] as s}
+                  {#each [{ l:'N', v: g.n }, { l: $t('stats.mean'), v: g.mean }, { l:'Std', v: g.std }] as s}
                     <div class="text-center">
                       <div class="mini-val">{s.v}</div>
                       <div class="mini-label">{s.l}</div>
@@ -372,11 +367,11 @@
 
         {#if result.group_stats?.length}
           <div class="table-wrap" style="margin-top:12px;">
-            <p class="subsection-title">Estadisticos por grupo:</p>
+            <p class="subsection-title">{$t('stats.groupStats')}</p>
             <table class="data-table">
               <thead>
                 <tr>
-                  {#each ['Grupo','N','Media','Std'] as h}
+                  {#each [$t('stats.th.group'), 'N', $t('stats.mean'), 'Std'] as h}
                     <th>{h}</th>
                   {/each}
                 </tr>

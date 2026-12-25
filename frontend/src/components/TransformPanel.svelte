@@ -1,6 +1,8 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import './styles/TransformPanel.css';
+  import { settings } from '../state/settings';
+  import { t } from '../state/i18n';
 
   interface DatasetMeta {
     id: string;
@@ -165,14 +167,14 @@
 <div class="transform-panel">
   {#if !datasetId || !config}
     <div class="empty-state">
-      <p>Selecciona un dataset para transformar.</p>
+      <p>{$t('transform.empty')}</p>
     </div>
   {:else}
     <h3 class="panel-title">
-      Transformar dataset
+      {$t('transform.title')}
       <span class="panel-subtitle">{datasetMeta?.name}</span>
     </h3>
-    <p class="panel-desc">Aplica una operacion al dataset activo y guarda el resultado como un nuevo dataset.</p>
+    <p class="panel-desc">{$t('transform.desc')}</p>
 
     <div class="op-grid">
       {#each config.operations as op}
@@ -189,15 +191,15 @@
     <div class="config-card">
 
       {#if operation === 'scale'}
-        <h4 class="section-h4">Escalado numerico</h4>
-        <p class="section-desc">Normaliza columnas numericas para que tengan rangos comparables.</p>
+        <h4 class="section-h4">{$t('transform.scale.title')}</h4>
+        <p class="section-desc">{$t('transform.scale.desc')}</p>
         <div class="field">
-          <label class="field-label" for="scale-method">Metodo</label>
+          <label class="field-label" for="scale-method">{$t('transform.method')}</label>
           <select id="scale-method" class="select" bind:value={scaleMethod}>
               {#each config.scale_methods as o}<option value={o.id}>{o.label}</option>{/each}
           </select>
         </div>
-        <p class="field-label">Columnas a escalar</p>
+        <p class="field-label">{$t('transform.scale.cols')}</p>
         <div class="check-grid">
           {#each numCols as col}
             <label class="check-label">
@@ -209,17 +211,17 @@
         </div>
 
       {:else if operation === 'encode'}
-        <h4 class="section-h4">Codificacion categorica</h4>
-        <p class="section-desc">Convierte variables categoricas a formato numerico para modelos ML.</p>
+        <h4 class="section-h4">{$t('transform.encode.title')}</h4>
+        <p class="section-desc">{$t('transform.encode.desc')}</p>
         <div class="grid-2">
           <div class="field">
-            <label class="field-label" for="encode-col">Columna</label>
+            <label class="field-label" for="encode-col">{$t('transform.column')}</label>
             <select id="encode-col" class="select" bind:value={encodeCol}>
               {#each catCols as col}<option value={col}>{col}</option>{/each}
             </select>
           </div>
           <div class="field">
-            <label class="field-label" for="encode-method">Metodo</label>
+            <label class="field-label" for="encode-method">{$t('transform.method')}</label>
             <select id="encode-method" class="select" bind:value={encodeMethod}>
               {#each config.encode_methods as o}<option value={o.id}>{o.label}</option>{/each}
             </select>
@@ -227,9 +229,9 @@
         </div>
 
       {:else if operation === 'groupby'}
-        <h4 class="section-h4">Agrupar y agregar</h4>
-        <p class="section-desc">Agrupa filas por categorias y calcula estadisticos por grupo.</p>
-        <p class="field-label">Columnas de agrupacion</p>
+        <h4 class="section-h4">{$t('transform.groupby.title')}</h4>
+        <p class="section-desc">{$t('transform.groupby.desc')}</p>
+        <p class="field-label">{$t('transform.groupby.cols')}</p>
         <div class="check-grid mb-12">
           {#each cols as col}
             <label class="check-label">
@@ -241,13 +243,13 @@
         </div>
         <div class="grid-2">
           <div class="field">
-            <label class="field-label" for="groupby-agg-col">Columna a agregar</label>
+            <label class="field-label" for="groupby-agg-col">{$t('transform.groupby.aggCol')}</label>
             <select id="groupby-agg-col" class="select" bind:value={groupbyAggCol}>
               {#each numCols as col}<option value={col}>{col}</option>{/each}
             </select>
           </div>
           <div class="field">
-            <label class="field-label" for="groupby-agg-fn">Funcion</label>
+            <label class="field-label" for="groupby-agg-fn">{$t('transform.function')}</label>
             <select id="groupby-agg-fn" class="select" bind:value={groupbyAggFn}>
               {#each config.group_aggs as fn}
                 <option value={fn}>{fn}</option>
@@ -257,37 +259,37 @@
         </div>
 
       {:else if operation === 'bin'}
-        <h4 class="section-h4">Binning (discretizacion)</h4>
-        <p class="section-desc">Divide una columna numerica en rangos o cuantiles.</p>
+        <h4 class="section-h4">{$t('transform.bin.title')}</h4>
+        <p class="section-desc">{$t('transform.bin.desc')}</p>
         <div class="grid-3">
           <div class="field">
-            <label class="field-label" for="bin-col">Columna</label>
+            <label class="field-label" for="bin-col">{$t('transform.column')}</label>
             <select id="bin-col" class="select" bind:value={binCol}>
               {#each numCols as col}<option value={col}>{col}</option>{/each}
             </select>
           </div>
           <div class="field">
-            <label class="field-label" for="bin-method">Metodo</label>
+            <label class="field-label" for="bin-method">{$t('transform.method')}</label>
             <select id="bin-method" class="select" bind:value={binMethod}>
               {#each config.bin_methods as o}<option value={o.id}>{o.label}</option>{/each}
             </select>
           </div>
           <div class="field">
-            <label class="field-label" for="bin-count">Bins</label>
+            <label class="field-label" for="bin-count">{$t('transform.bin.count')}</label>
             <input id="bin-count" type="number" class="input" bind:value={binCount} min="2" max="50" />
           </div>
         </div>
 
       {:else if operation === 'date_features'}
-        <h4 class="section-h4">Extraer features de fecha</h4>
-        <p class="section-desc">Descompone una columna de fecha en multiples variables numericas.</p>
+        <h4 class="section-h4">{$t('transform.date.title')}</h4>
+        <p class="section-desc">{$t('transform.date.desc')}</p>
         <div class="field">
-          <label class="field-label" for="date-feat-col">Columna de fecha</label>
+          <label class="field-label" for="date-feat-col">{$t('transform.date.col')}</label>
           <select id="date-feat-col" class="select" bind:value={dateFeatCol}>
             {#each cols as col}<option value={col}>{col}</option>{/each}
           </select>
         </div>
-        <p class="field-label" style="margin-top:12px;">Features a extraer</p>
+        <p class="field-label" style="margin-top:12px;">{$t('transform.date.feats')}</p>
         <div class="check-grid">
           {#each config.date_features as feat}
             <label class="check-label">
@@ -299,15 +301,15 @@
         </div>
 
       {:else if operation === 'log_transform'}
-        <h4 class="section-h4">Transformacion logaritmica</h4>
-        <p class="section-desc">Reduce sesgo en distribuciones asimetricas. Util para variables con cola larga.</p>
+        <h4 class="section-h4">{$t('transform.log.title')}</h4>
+        <p class="section-desc">{$t('transform.log.desc')}</p>
         <div class="field">
-          <label class="field-label" for="log-base">Base</label>
+          <label class="field-label" for="log-base">{$t('transform.log.base')}</label>
           <select id="log-base" class="select" bind:value={logBase}>
               {#each config.log_bases as o}<option value={o.id}>{o.label}</option>{/each}
           </select>
         </div>
-        <p class="field-label">Columnas</p>
+        <p class="field-label">{$t('transform.log.cols')}</p>
         <div class="check-grid">
           {#each numCols as col}
             <label class="check-label">
@@ -319,17 +321,17 @@
         </div>
 
       {:else if operation === 'rolling'}
-        <h4 class="section-h4">Ventana deslizante (Rolling)</h4>
-        <p class="section-desc">Calcula estadisticos sobre una ventana temporal. Util para series de tiempo.</p>
+        <h4 class="section-h4">{$t('transform.rolling.title')}</h4>
+        <p class="section-desc">{$t('transform.rolling.desc')}</p>
         <div class="grid-3">
           <div class="field">
-            <label class="field-label" for="rolling-col">Columna</label>
+            <label class="field-label" for="rolling-col">{$t('transform.column')}</label>
             <select id="rolling-col" class="select" bind:value={rollingCol}>
               {#each numCols as col}<option value={col}>{col}</option>{/each}
             </select>
           </div>
           <div class="field">
-            <label class="field-label" for="rolling-agg">Funcion</label>
+            <label class="field-label" for="rolling-agg">{$t('transform.function')}</label>
             <select id="rolling-agg" class="select" bind:value={rollingAgg}>
               {#each config.rolling_aggs as fn}
                 <option value={fn}>{fn}</option>
@@ -337,99 +339,99 @@
             </select>
           </div>
           <div class="field">
-            <label class="field-label" for="rolling-window">Ventana</label>
+            <label class="field-label" for="rolling-window">{$t('transform.rolling.window')}</label>
             <input id="rolling-window" type="number" class="input" bind:value={rollingWindow} min="2" max="365" />
           </div>
         </div>
 
       {:else if operation === 'lag'}
-        <h4 class="section-h4">Feature de lag</h4>
-        <p class="section-desc">Crea una copia desplazada de una columna para capturar dependencias temporales.</p>
+        <h4 class="section-h4">{$t('transform.lag.title')}</h4>
+        <p class="section-desc">{$t('transform.lag.desc')}</p>
         <div class="grid-2">
           <div class="field">
-            <label class="field-label" for="lag-col">Columna</label>
+            <label class="field-label" for="lag-col">{$t('transform.column')}</label>
             <select id="lag-col" class="select" bind:value={lagCol}>
               {#each numCols as col}<option value={col}>{col}</option>{/each}
             </select>
           </div>
           <div class="field">
-            <label class="field-label" for="lag-periods">Periodos</label>
+            <label class="field-label" for="lag-periods">{$t('transform.lag.periods')}</label>
             <input id="lag-periods" type="number" class="input" bind:value={lagPeriods} min="1" max="365" />
           </div>
         </div>
 
       {:else if operation === 'concat'}
-        <h4 class="section-h4">Concatenar datasets</h4>
-        <p class="section-desc">Une verticalmente (filas) u horizontalmente (columnas) otros datasets cargados.</p>
+        <h4 class="section-h4">{$t('transform.concat.title')}</h4>
+        <p class="section-desc">{$t('transform.concat.desc')}</p>
         <div class="field">
-          <label class="field-label" for="concat-axis">Eje</label>
+          <label class="field-label" for="concat-axis">{$t('transform.concat.axis')}</label>
           <select id="concat-axis" class="select" bind:value={concatAxis}>
-            <option value={0}>Vertical — apila filas (axis=0)</option>
-            <option value={1}>Horizontal — une columnas (axis=1)</option>
+            <option value={0}>{$t('transform.concat.vertical')}</option>
+            <option value={1}>{$t('transform.concat.horizontal')}</option>
           </select>
         </div>
-        <p class="field-label">Datasets a concatenar</p>
+        <p class="field-label">{$t('transform.concat.datasets')}</p>
         {#if otherDatasets.length === 0}
-          <p class="hint">No hay otros datasets cargados.</p>
+          <p class="hint">{$t('transform.concat.none')}</p>
         {:else}
           <div class="check-col">
             {#each otherDatasets as ds}
               <label class="check-label">
                 <input type="checkbox" checked={concatIds.includes(ds.id)}
                   on:change={() => (concatIds = toggleArr(concatIds, ds.id))} />
-                {ds.name} <span class="muted">({ds.total_rows} filas)</span>
+                {ds.name} <span class="muted">({$t('transform.concat.rows', { n: ds.total_rows })})</span>
               </label>
             {/each}
           </div>
         {/if}
 
       {:else if operation === 'remove_outliers'}
-        <h4 class="section-h4">Eliminar outliers</h4>
-        <p class="section-desc">Filtra filas con valores atipicos usando IQR o Z-Score.</p>
+        <h4 class="section-h4">{$t('transform.outlier.title')}</h4>
+        <p class="section-desc">{$t('transform.outlier.desc')}</p>
         <div class="grid-3">
           <div class="field">
-            <label class="field-label" for="outlier-col">Columna</label>
+            <label class="field-label" for="outlier-col">{$t('transform.column')}</label>
             <select id="outlier-col" class="select" bind:value={outlierCol}>
               {#each numCols as col}<option value={col}>{col}</option>{/each}
             </select>
           </div>
           <div class="field">
-            <label class="field-label" for="outlier-method">Metodo</label>
+            <label class="field-label" for="outlier-method">{$t('transform.method')}</label>
             <select id="outlier-method" class="select" bind:value={outlierMethod}>
               {#each config.outlier_methods as o}<option value={o.id}>{o.label}</option>{/each}
             </select>
           </div>
           <div class="field">
-            <label class="field-label" for="outlier-threshold">Umbral</label>
+            <label class="field-label" for="outlier-threshold">{$t('transform.outlier.threshold')}</label>
             <input id="outlier-threshold" type="number" class="input" bind:value={outlierThreshold} step="0.1" min="0.5" max="10" />
           </div>
         </div>
-        <p class="hint">IQR: umbral 1.5 = estandar, 3.0 = conservador. Z-Score: umbral 3 = 3 sigma.</p>
+        <p class="hint">{$t('transform.outlier.hint')}</p>
 
       {:else if operation === 'pivot'}
-        <h4 class="section-h4">Tabla pivot</h4>
-        <p class="section-desc">Reorganiza el dataset cruzando dos variables, similar a una tabla dinamica de Excel.</p>
+        <h4 class="section-h4">{$t('transform.pivot.title')}</h4>
+        <p class="section-desc">{$t('transform.pivot.desc')}</p>
         <div class="grid-2">
           <div class="field">
-            <label class="field-label" for="pivot-index">Indice (filas)</label>
+            <label class="field-label" for="pivot-index">{$t('transform.pivot.index')}</label>
             <select id="pivot-index" class="select" bind:value={pivotIndex}>
               {#each cols as col}<option value={col}>{col}</option>{/each}
             </select>
           </div>
           <div class="field">
-            <label class="field-label" for="pivot-columns">Columnas (cabeceras)</label>
+            <label class="field-label" for="pivot-columns">{$t('transform.pivot.columns')}</label>
             <select id="pivot-columns" class="select" bind:value={pivotColumns}>
               {#each catCols as col}<option value={col}>{col}</option>{/each}
             </select>
           </div>
           <div class="field">
-            <label class="field-label" for="pivot-values">Valores</label>
+            <label class="field-label" for="pivot-values">{$t('transform.pivot.values')}</label>
             <select id="pivot-values" class="select" bind:value={pivotValues}>
               {#each numCols as col}<option value={col}>{col}</option>{/each}
             </select>
           </div>
           <div class="field">
-            <label class="field-label" for="pivot-agg">Funcion de agregacion</label>
+            <label class="field-label" for="pivot-agg">{$t('transform.pivot.agg')}</label>
             <select id="pivot-agg" class="select" bind:value={pivotAgg}>
               {#each config.pivot_aggs as fn}
                 <option value={fn}>{fn}</option>
@@ -441,16 +443,16 @@
     </div>
 
     <div class="save-card">
-      <p class="field-label">Nombre del resultado (opcional)</p>
+      <p class="field-label">{$t('transform.save.title')}</p>
       <div class="save-row">
         <input
           class="input flex-1"
           bind:value={saveAsName}
-          placeholder="Nombre del nuevo dataset"
+          placeholder={$t('transform.save.name')}
         />
         <label class="check-label">
           <input type="checkbox" bind:checked={overwrite} />
-          Sobrescribir dataset original
+          {$t('transform.save.overwrite')}
         </label>
       </div>
     </div>
@@ -461,7 +463,7 @@
       on:click={applyTransform}
       disabled={loading}
     >
-      {loading ? 'Procesando...' : 'Aplicar Transformacion'}
+      {loading ? $t('transform.apply.loading') : $t('transform.apply.run')}
     </button>
 
     {#if error}
@@ -470,11 +472,11 @@
 
     {#if result}
       <div class="result-card">
-        <p class="result-title">Transformacion aplicada</p>
+        <p class="result-title">{$t('transform.result.title')}</p>
         <div class="kpi-grid">
           {#each [
-            { l:'Filas',    v: result.total_rows.toLocaleString() },
-            { l:'Columnas', v: result.total_features },
+            { l: $t('transform.kpi.rows'), v: result.total_rows.toLocaleString($settings.language) },
+            { l: $t('transform.kpi.cols'), v: result.total_features },
           ] as k}
             <div class="kpi-box">
               <div class="kpi-val">{k.v}</div>
@@ -489,10 +491,10 @@
         {/if}
         <div class="result-actions">
           <button class="btn-primary" on:click={() => dispatch('selectDataset', { id: result!.id })}>
-            Ver resultado
+            {$t('transform.view')}
           </button>
           <button class="btn-secondary" on:click={() => window.open(`${apiBase}/api/v1/export/${result!.id}`, '_blank')}>
-            Descargar CSV
+            {$t('transform.download')}
           </button>
         </div>
       </div>

@@ -1,5 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
+  import { settings } from '../state/settings';
+  import { t } from '../state/i18n';
 
   interface DatasetMeta {
     id: string;
@@ -161,11 +163,11 @@
   {#if !datasetId || !options}
     <div style="display: flex; align-items: center; justify-content: center; height: 200px; color: #94a3b8; flex-direction: column; gap: 12px;">
       <span style="font-size: 40px;"></span>
-      <p style="margin: 0;">Selecciona un dataset para limpiar.</p>
+      <p style="margin: 0;">{$t('clean.empty')}</p>
     </div>
   {:else}
     <h3 style="margin: 0 0 20px; font-size: 16px; color: #0f172a;">
-      Limpieza de datos
+      {$t('clean.title')}
       <span style="font-weight: 400; font-size: 13px; color: #64748b; margin-left: 8px;">{datasetMeta?.name}</span>
     </h3>
 
@@ -174,20 +176,20 @@
       <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
         <input type="checkbox" bind:checked={dropDuplicates} style="width: 16px; height: 16px;" />
         <div>
-          <span style="font-size: 14px; font-weight: 600; color: #1e293b;">Eliminar duplicados</span>
-          <p style="margin: 2px 0 0; font-size: 12px; color: #94a3b8;">Elimina filas idénticas en todas las columnas.</p>
+          <span style="font-size: 14px; font-weight: 600; color: #1e293b;">{$t('clean.dupes.title')}</span>
+          <p style="margin: 2px 0 0; font-size: 12px; color: #94a3b8;">{$t('clean.dupes.desc')}</p>
         </div>
       </label>
     </section>
 
     <!-- ── Drop nulls ── -->
     <section style={sectionStyle}>
-      <p style={sectionTitle}>Eliminar filas con nulos</p>
+      <p style={sectionTitle}>{$t('clean.nulls.title')}</p>
       <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
-        {#each [['none','No eliminar'],['all','Todas las columnas'],['columns','Columnas específicas']] as [val, lbl]}
+        {#each [['none','clean.nulls.none'],['all','clean.nulls.all'],['columns','clean.nulls.columns']] as [val, lbl]}
           <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; color: #334155;">
             <input type="radio" name="dropNulls" value={val} bind:group={dropNullsMode} />
-            {lbl}
+            {$t(lbl)}
           </label>
         {/each}
       </div>
@@ -206,8 +208,8 @@
     <!-- ── Fill nulls ── -->
     <section style={sectionStyle}>
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-        <p style={sectionTitle}>Rellenar nulos</p>
-        <button on:click={addFillOp} style={addBtnStyle}>+ Agregar regla</button>
+        <p style={sectionTitle}>{$t('clean.fill.title')}</p>
+        <button on:click={addFillOp} style={addBtnStyle}>{$t('clean.fill.add')}</button>
       </div>
       {#each fillOps as op, i}
         <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap;">
@@ -218,7 +220,7 @@
             {#each options.clean.fill_methods as m}<option value={m.id}>{m.label}</option>{/each}
           </select>
           {#if op.method === 'value'}
-            <input bind:value={op.value} placeholder="Valor" style={inputStyle} />
+            <input bind:value={op.value} placeholder={$t('clean.fill.value')} style={inputStyle} />
           {/if}
           <button on:click={() => removeFillOp(i)} style={removeBtnStyle}>×</button>
         </div>
@@ -227,7 +229,7 @@
 
     <!-- ── Drop columns ── -->
     <section style={sectionStyle}>
-      <p style={sectionTitle}>Eliminar columnas</p>
+      <p style={sectionTitle}>{$t('clean.dropcols.title')}</p>
       <div style="display: flex; flex-wrap: wrap; gap: 8px;">
         {#each cols as col}
           <label style="display: flex; align-items: center; gap: 5px; cursor: pointer;">
@@ -241,8 +243,8 @@
     <!-- ── Rename columns ── -->
     <section style={sectionStyle}>
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-        <p style={sectionTitle}>Renombrar columnas</p>
-        <button on:click={addRenameOp} style={addBtnStyle}>+ Agregar</button>
+        <p style={sectionTitle}>{$t('clean.rename.title')}</p>
+        <button on:click={addRenameOp} style={addBtnStyle}>{$t('clean.add')}</button>
       </div>
       {#each renameOps as op, i}
         <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 8px;">
@@ -250,7 +252,7 @@
             {#each cols as col}<option value={col}>{col}</option>{/each}
           </select>
           <span style="color: #94a3b8; font-size: 16px;">→</span>
-          <input bind:value={op.to} placeholder="Nuevo nombre" style={inputStyle} />
+          <input bind:value={op.to} placeholder={$t('clean.rename.newName')} style={inputStyle} />
           <button on:click={() => removeRenameOp(i)} style={removeBtnStyle}>×</button>
         </div>
       {/each}
@@ -261,7 +263,7 @@
       <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
         <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
           <input type="checkbox" bind:checked={filterRows.enabled} />
-          <p style={sectionTitle}>Filtrar filas</p>
+          <p style={sectionTitle}>{$t('clean.filter.title')}</p>
         </label>
       </div>
       {#if filterRows.enabled}
@@ -272,10 +274,10 @@
           <select bind:value={filterRows.operator} style={selectStyle}>
             {#each options.clean.operators as op}<option value={op}>{op}</option>{/each}
           </select>
-          <input bind:value={filterRows.value} placeholder="Valor de comparación" style={inputStyle} />
+          <input bind:value={filterRows.value} placeholder={$t('clean.filter.value')} style={inputStyle} />
         </div>
         <p style="margin: 8px 0 0; font-size: 11px; color: #94a3b8;">
-          Mantiene las filas donde la condición es verdadera. Usa "contains" para buscar texto parcial.
+          {$t('clean.filter.hint')}
         </p>
       {/if}
     </section>
@@ -283,8 +285,8 @@
     <!-- ── Convert dtypes ── -->
     <section style={sectionStyle}>
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-        <p style={sectionTitle}>Convertir tipos de dato</p>
-        <button on:click={addConvertOp} style={addBtnStyle}>+ Agregar</button>
+        <p style={sectionTitle}>{$t('clean.convert.title')}</p>
+        <button on:click={addConvertOp} style={addBtnStyle}>{$t('clean.add')}</button>
       </div>
       {#each convertOps as op, i}
         <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 8px;">
@@ -302,13 +304,13 @@
 
     <!-- ── Save options ── -->
     <section style={sectionStyle}>
-      <p style={sectionTitle}>Guardar resultado</p>
+      <p style={sectionTitle}>{$t('clean.save.title')}</p>
       <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
-        <input bind:value={saveAsName} placeholder="Nombre del nuevo dataset (opcional)"
+        <input bind:value={saveAsName} placeholder={$t('clean.save.name')}
           style="flex: 1; min-width: 200px; {inputStyle}" />
         <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; color: #475569;">
           <input type="checkbox" bind:checked={overwrite} />
-          Sobrescribir dataset original
+          {$t('clean.save.overwrite')}
         </label>
       </div>
     </section>
@@ -320,7 +322,7 @@
         border: none; border-radius: 7px; font-size: 14px; font-weight: 700;
         cursor: {loading ? 'not-allowed' : 'pointer'};
       ">
-        {loading ? 'Procesando...' : 'Aplicar Limpieza'}
+        {loading ? $t('clean.apply.loading') : $t('clean.apply.run')}
       </button>
     </div>
 
@@ -334,13 +336,13 @@
     <!-- Result -->
     {#if result}
       <div style="padding: 16px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; margin-bottom: 16px;">
-        <p style="margin: 0 0 10px; font-size: 14px; font-weight: 700; color: #166534;">✓ Limpieza aplicada correctamente</p>
+        <p style="margin: 0 0 10px; font-size: 14px; font-weight: 700; color: #166534;">✓ {$t('clean.result.ok')}</p>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 12px;">
           {#each [
-            { l: 'Filas', v: result.total_rows.toLocaleString() },
-            { l: 'Columnas', v: result.total_features },
-            { l: 'Nulos', v: result.missing_total },
-            { l: 'Duplicados', v: result.duplicates },
+            { l: $t('clean.kpi.rows'), v: result.total_rows.toLocaleString($settings.language) },
+            { l: $t('clean.kpi.cols'), v: result.total_features },
+            { l: $t('clean.kpi.nulls'), v: result.missing_total },
+            { l: $t('clean.kpi.dupes'), v: result.duplicates },
           ] as k}
             <div style="background: white; border-radius: 6px; padding: 10px; text-align: center;">
               <div style="font-size: 18px; font-weight: 700; color: #0f172a;">{k.v}</div>
@@ -350,7 +352,7 @@
         </div>
         {#if log.length}
           <div style="margin-bottom: 12px;">
-            <p style="margin: 0 0 6px; font-size: 12px; font-weight: 600; color: #15803d;">Operaciones realizadas:</p>
+            <p style="margin: 0 0 6px; font-size: 12px; font-weight: 600; color: #15803d;">{$t('clean.log.title')}</p>
             {#each log as l}
               <p style="margin: 2px 0; font-size: 12px; color: #166534; padding-left: 12px;">• {l}</p>
             {/each}
@@ -360,11 +362,11 @@
           <button on:click={() => dispatch('selectDataset', { id: result!.id })} style="
             padding: 8px 16px; background: #1d4ed8; color: white; border: none;
             border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;
-          ">Ver dataset limpio</button>
+          ">{$t('clean.view')}</button>
           <button on:click={() => exportDataset(result!.id)} style="
             padding: 8px 16px; background: white; color: #0f172a; border: 1px solid #e2e8f0;
             border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;
-          ">⬇ Descargar CSV</button>
+          ">⬇ {$t('clean.download')}</button>
         </div>
       </div>
     {/if}

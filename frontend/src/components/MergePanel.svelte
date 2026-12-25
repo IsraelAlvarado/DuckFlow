@@ -1,5 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
+  import { settings } from '../state/settings';
+  import { t } from '../state/i18n';
 
   interface Dataset {
     id: string;
@@ -99,21 +101,21 @@
     window.open(`${apiBase}/api/v1/export/${id}`, '_blank');
   }
 
-  function getLossLabel(val: number): string {
-    if (howJoin === 'inner') return `${((1 - val) * 100).toFixed(1)}% descartado`;
+  function getLossLabel(val: number, tr: typeof $t): string {
+    if (howJoin === 'inner') return tr('merge.discarded', { pct: ((1 - val) * 100).toFixed(1) });
     return '';
   }
 </script>
 
 <div style="height: 100%; overflow-y: auto; padding: 20px; max-width: 800px; margin: 0 auto;">
-  <h3 style="margin: 0 0 6px; font-size: 16px; color: #0f172a;">Combinar Datasets (Merge / Join)</h3>
+  <h3 style="margin: 0 0 6px; font-size: 16px; color: #0f172a;">{$t('merge.title')}</h3>
   <p style="margin: 0 0 20px; font-size: 13px; color: #64748b;">
-    Combina dos datasets usando una columna clave común, similar a un JOIN de SQL.
+    {$t('merge.desc')}
   </p>
 
   {#if datasets.length < 2}
     <div style="padding: 24px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; text-align: center; color: #94a3b8;">
-      Necesitas al menos <strong>2 datasets cargados</strong> para hacer un merge.
+      {@html $t('merge.need')}
     </div>
   {:else}
     <!-- Dataset selection -->
@@ -121,18 +123,18 @@
       <!-- Left -->
       <div style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px;">
         <p style="margin: 0 0 10px; font-size: 12px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">
-          Dataset Izquierdo
+          {$t('merge.left')}
         </p>
         <select bind:value={leftId} style="width: 100%; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 13px; color: #334155; margin-bottom: 10px;">
-          <option value="">— Seleccionar —</option>
+          <option value="">— {$t('merge.select')} —</option>
           {#each datasets as ds}
             <option value={ds.id}>{ds.name}</option>
           {/each}
         </select>
         {#if leftMeta}
           <div style="font-size: 11px; color: #64748b;">
-            <span>{leftMeta.total_rows.toLocaleString()} filas</span> ·
-            <span>{leftMeta.total_features} cols</span>
+            <span>{$t('merge.rows', { n: leftMeta.total_rows.toLocaleString($settings.language) })}</span> ·
+            <span>{$t('merge.cols', { n: leftMeta.total_features })}</span>
           </div>
           <div style="margin-top: 8px; max-height: 100px; overflow-y: auto;">
             {#each leftCols as col}
@@ -155,18 +157,18 @@
       <!-- Right -->
       <div style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px;">
         <p style="margin: 0 0 10px; font-size: 12px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">
-          Dataset Derecho
+          {$t('merge.right')}
         </p>
         <select bind:value={rightId} style="width: 100%; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 13px; color: #334155; margin-bottom: 10px;">
-          <option value="">— Seleccionar —</option>
+          <option value="">— {$t('merge.select')} —</option>
           {#each datasets.filter((d: Dataset) => d.id !== leftId) as ds}
             <option value={ds.id}>{ds.name}</option>
           {/each}
         </select>
         {#if rightMeta}
           <div style="font-size: 11px; color: #64748b;">
-            <span>{rightMeta.total_rows.toLocaleString()} filas</span> ·
-            <span>{rightMeta.total_features} cols</span>
+            <span>{$t('merge.rows', { n: rightMeta.total_rows.toLocaleString($settings.language) })}</span> ·
+            <span>{$t('merge.cols', { n: rightMeta.total_features })}</span>
           </div>
           <div style="margin-top: 8px; max-height: 100px; overflow-y: auto;">
             {#each rightCols as col}
@@ -176,7 +178,7 @@
             {/each}
           </div>
           {#if sharedCols.length}
-            <p style="margin: 8px 0 0; font-size: 10px; color: #1d4ed8;">🔵 Columnas compartidas resaltadas</p>
+            <p style="margin: 8px 0 0; font-size: 10px; color: #1d4ed8;">🔵 {$t('merge.shared')}</p>
           {/if}
         {/if}
       </div>
@@ -185,7 +187,7 @@
     {#if leftId && rightId}
       <!-- Join type -->
       <div style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-bottom: 14px;">
-        <p style="margin: 0 0 12px; font-size: 14px; font-weight: 600; color: #334155;">Tipo de JOIN</p>
+        <p style="margin: 0 0 12px; font-size: 14px; font-weight: 600; color: #334155;">{$t('merge.joinType')}</p>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px;">
           {#each joinTypes as jt}
             <!-- svelte-ignore a11y-click-events-have-key-events -->
@@ -209,15 +211,15 @@
 
       <!-- Join columns -->
       <div style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-bottom: 14px;">
-        <p style="margin: 0 0 12px; font-size: 14px; font-weight: 600; color: #334155;">Columna de unión</p>
+        <p style="margin: 0 0 12px; font-size: 14px; font-weight: 600; color: #334155;">{$t('merge.joinCol')}</p>
         <div style="display: flex; gap: 16px; margin-bottom: 12px;">
           <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; color: #334155;">
             <input type="radio" name="joinMode" value="on" bind:group={joinMode} />
-            Misma columna en ambos
+            {$t('merge.sameCol')}
           </label>
           <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; color: #334155;">
             <input type="radio" name="joinMode" value="left_right" bind:group={joinMode} />
-            Columnas distintas
+            {$t('merge.diffCols')}
           </label>
         </div>
 
@@ -232,21 +234,21 @@
             </select>
             {#if !sharedCols.includes(onCol)}
               <span style="font-size: 11px; color: #f59e0b; background: #fef3c7; padding: 4px 8px; border-radius: 4px;">
-                ⚠ Esta columna no existe en ambos datasets
+                ⚠ {$t('merge.notShared')}
               </span>
             {/if}
           </div>
         {:else}
           <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
             <div>
-              <label for="left-on-col" style="display: block; font-size: 11px; color: #64748b; margin-bottom: 4px;">Columna izquierda</label>
+              <label for="left-on-col" style="display: block; font-size: 11px; color: #64748b; margin-bottom: 4px;">{$t('merge.leftCol')}</label>
               <select id="left-on-col" bind:value={leftOnCol} style="padding: 7px 10px; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 13px; color: #334155;">
                 {#each leftCols as col}<option value={col}>{col}</option>{/each}
               </select>
             </div>
             <span style="color: #94a3b8; font-size: 18px; margin-top: 16px;">=</span>
             <div>
-              <label for="right-on-col" style="display: block; font-size: 11px; color: #64748b; margin-bottom: 4px;">Columna derecha</label>
+              <label for="right-on-col" style="display: block; font-size: 11px; color: #64748b; margin-bottom: 4px;">{$t('merge.rightCol')}</label>
               <select id="right-on-col" bind:value={rightOnCol} style="padding: 7px 10px; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 13px; color: #334155;">
                 {#each rightCols as col}<option value={col}>{col}</option>{/each}
               </select>
@@ -257,8 +259,8 @@
 
       <!-- Save as -->
       <div style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-bottom: 20px;">
-        <p style="margin: 0 0 10px; font-size: 14px; font-weight: 600; color: #334155;">Nombre del resultado</p>
-        <input bind:value={saveAsName} placeholder="ej. ventas_con_productos" style="
+        <p style="margin: 0 0 10px; font-size: 14px; font-weight: 600; color: #334155;">{$t('merge.saveName')}</p>
+        <input bind:value={saveAsName} placeholder={$t('merge.savePlaceholder')} style="
           width: 100%; padding: 8px 12px; border: 1px solid #e2e8f0; border-radius: 6px;
           font-size: 13px; color: #334155; box-sizing: border-box;
         " />
@@ -270,7 +272,7 @@
         border: none; border-radius: 7px; font-size: 14px; font-weight: 700; cursor: pointer;
         margin-bottom: 20px;
       ">
-        {loading ? 'Combinando...' : '⋈ Ejecutar Merge'}
+        {loading ? $t('merge.merging') : `⋈ ${$t('merge.run')}`}
       </button>
     {/if}
 
@@ -284,13 +286,13 @@
     <!-- Result -->
     {#if result}
       <div style="padding: 16px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px;">
-        <p style="margin: 0 0 12px; font-size: 14px; font-weight: 700; color: #166534;">✓ Merge completado</p>
+        <p style="margin: 0 0 12px; font-size: 14px; font-weight: 700; color: #166534;">✓ {$t('merge.done')}</p>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px;">
           {#each [
-            { l: 'Filas izquierda', v: result.rows_before.left.toLocaleString() },
-            { l: 'Filas derecha', v: result.rows_before.right.toLocaleString() },
-            { l: 'Filas resultado', v: result.rows_after.toLocaleString() },
-            { l: 'Columnas', v: result.result.total_features },
+            { l: $t('merge.kpi.left'), v: result.rows_before.left.toLocaleString($settings.language) },
+            { l: $t('merge.kpi.right'), v: result.rows_before.right.toLocaleString($settings.language) },
+            { l: $t('merge.kpi.result'), v: result.rows_after.toLocaleString($settings.language) },
+            { l: $t('merge.kpi.cols'), v: result.result.total_features },
           ] as k}
             <div style="background: white; border-radius: 6px; padding: 10px; text-align: center;">
               <div style="font-size: 18px; font-weight: 700; color: #0f172a;">{k.v}</div>
@@ -302,11 +304,11 @@
           <button on:click={() => dispatch('selectDataset', { id: result!.new_dataset_id })} style="
             padding: 8px 16px; background: #1d4ed8; color: white; border: none;
             border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;
-          ">Ver dataset combinado</button>
+          ">{$t('merge.view')}</button>
           <button on:click={() => exportDataset(result!.new_dataset_id)} style="
             padding: 8px 16px; background: white; color: #0f172a; border: 1px solid #e2e8f0;
             border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;
-          ">⬇ Descargar CSV</button>
+          ">⬇ {$t('merge.download')}</button>
         </div>
       </div>
     {/if}

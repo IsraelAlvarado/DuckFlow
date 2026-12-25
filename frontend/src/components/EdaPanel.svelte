@@ -2,6 +2,8 @@
   import { onMount, afterUpdate } from "svelte";
   import * as echarts from "echarts";
   import type { ECharts } from "echarts";
+  import { t } from '../state/i18n';
+  import { settings } from '../state/settings';
   import './styles/EdaPanel.css';
 
   interface MissingInfo {
@@ -104,7 +106,7 @@
     const size = Math.floor(Number(sampleSize));
     if (!eda || !datasetId || !Number.isFinite(size)) return;
     if (size < 1 || size > sampleLimit) {
-      sampleError = `Indica un valor entre 1 y ${sampleLimit}.`;
+      sampleError = $t('eda.sampleRange', { max: sampleLimit });
       return;
     }
     sampleLoading = true;
@@ -223,13 +225,7 @@
     return "#ef4444";
   }
 
-  const tabs = [
-    { id: "overview", label: "Resumen" },
-    { id: "numeric", label: "Numerico" },
-    { id: "categorical", label: "Categorico" },
-    { id: "correlation", label: "Correlacion" },
-    { id: "sample", label: "Muestra" },
-  ];
+  const tabIds = ["overview", "numeric", "categorical", "correlation", "sample"];
 </script>
 
 <div
@@ -240,7 +236,7 @@
       style="flex: 1; display: flex; align-items: center; justify-content: center; color: #94a3b8; flex-direction: column; gap: 12px;"
     >
       <p style="margin: 0; font-size: 15px;">
-        Selecciona un dataset en el panel izquierdo.
+        {$t('eda.selectDataset')}
       </p>
     </div>
   {:else if loading}
@@ -250,7 +246,7 @@
       <div
         style="width: 36px; height: 36px; border: 3px solid #3b82f6; border-top-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite;"
       ></div>
-      <p style="margin: 0; font-size: 14px;">Analizando dataset...</p>
+      <p style="margin: 0; font-size: 14px;">{$t('eda.analyzing')}</p>
     </div>
   {:else if error}
     <div
@@ -262,23 +258,23 @@
     <div
       style="display: flex; gap: 4px; padding: 12px 16px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; flex-shrink: 0; overflow-x: auto;"
     >
-      {#each tabs as tab}
+      {#each tabIds as tab}
         <button
-          on:click={() => (activeSection = tab.id)}
+          on:click={() => (activeSection = tab)}
           style="
             padding: 6px 14px; border-radius: 6px; border: 1px solid {activeSection ===
-          tab.id
+          tab
             ? '#3b82f6'
             : '#e2e8f0'};
-            background: {activeSection === tab.id
+            background: {activeSection === tab
             ? '#eff6ff'
-            : 'white'}; color: {activeSection === tab.id
+            : 'white'}; color: {activeSection === tab
             ? '#1d4ed8'
             : '#64748b'};
-            font-size: 13px; font-weight: {activeSection === tab.id
+            font-size: 13px; font-weight: {activeSection === tab
             ? '600'
             : '400'}; cursor: pointer; white-space: nowrap;
-          ">{tab.label}</button
+          ">{$t(`eda.tab.${tab}`)}</button
         >
       {/each}
     </div>
@@ -292,9 +288,9 @@
         <div
           style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 24px;"
         >
-          {#each [{ label: "Filas", val: eda.shape.rows.toLocaleString(), warn: false }, { label: "Columnas", val: eda.shape.cols, warn: false }, { label: "Duplicados", val: eda.duplicates, warn: eda.duplicates > 0 }, { label: "Valores Nulos", val: eda.missing_data
+          {#each [{ label: $t("eda.kpi.rows"), val: eda.shape.rows.toLocaleString($settings.language), warn: false }, { label: $t("eda.kpi.columns"), val: eda.shape.cols, warn: false }, { label: $t("eda.kpi.duplicates"), val: eda.duplicates, warn: eda.duplicates > 0 }, { label: $t("eda.kpi.nulls"), val: eda.missing_data
                 .reduce((s: number, m: MissingInfo) => s + m.missing, 0)
-                .toLocaleString(), warn: eda.missing_data.length > 0 }] as kpi}
+                .toLocaleString($settings.language), warn: eda.missing_data.length > 0 }] as kpi}
             <div
               style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px;"
             >
@@ -311,7 +307,7 @@
         </div>
 
         <h4 style="margin: 0 0 10px; font-size: 14px; color: #334155;">
-          Columnas ({eda.columns.length})
+          {$t('eda.columnsCount', { count: eda.columns.length })}
         </h4>
         <div
           style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; overflow: auto; margin-bottom: 24px;"
@@ -321,10 +317,10 @@
           >
             <thead>
               <tr style="background: #f8fafc;">
-                <th style="padding: 10px 12px; text-align: left; color: #64748b; font-weight: 600; border-bottom: 1px solid #e2e8f0;">Columna</th>
-                <th style="padding: 10px 12px; text-align: left; color: #64748b; font-weight: 600; border-bottom: 1px solid #e2e8f0;">Tipo</th>
-                <th style="padding: 10px 12px; text-align: right; color: #64748b; font-weight: 600; border-bottom: 1px solid #e2e8f0;">Nulos</th>
-                <th style="padding: 10px 12px; text-align: left; color: #64748b; font-weight: 600; border-bottom: 1px solid #e2e8f0;">% Nulos</th>
+                <th style="padding: 10px 12px; text-align: left; color: #64748b; font-weight: 600; border-bottom: 1px solid #e2e8f0;">{$t('eda.th.column')}</th>
+                <th style="padding: 10px 12px; text-align: left; color: #64748b; font-weight: 600; border-bottom: 1px solid #e2e8f0;">{$t('eda.th.type')}</th>
+                <th style="padding: 10px 12px; text-align: right; color: #64748b; font-weight: 600; border-bottom: 1px solid #e2e8f0;">{$t('eda.th.nulls')}</th>
+                <th style="padding: 10px 12px; text-align: left; color: #64748b; font-weight: 600; border-bottom: 1px solid #e2e8f0;">{$t('eda.th.nullPct')}</th>
               </tr>
             </thead>
             <tbody>
@@ -356,14 +352,14 @@
 
       {:else if activeSection === "numeric"}
         {#if eda.numeric_stats.length === 0}
-          <p style="color: #64748b;">No hay columnas numericas en este dataset.</p>
+          <p style="color: #64748b;">{$t('eda.noNumeric')}</p>
         {:else}
           <div style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; overflow: auto; margin-bottom: 24px;">
             <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
               <thead>
                 <tr style="background: #f8fafc;">
-                  {#each ["Columna", "Cnt", "Nulos", "Media", "Mediana", "Std", "Min", "Max", "Q25", "Q75", "Asimetria", "Curtosis"] as h}
-                    <th style="padding: 10px 10px; text-align: right; color: #64748b; font-weight: 600; border-bottom: 1px solid #e2e8f0; white-space: nowrap;">{h}</th>
+                  {#each ["column", "count", "nulls", "mean", "median", "std", "min", "max", "q25", "q75", "skewness", "kurtosis"] as h}
+                    <th style="padding: 10px 10px; text-align: right; color: #64748b; font-weight: 600; border-bottom: 1px solid #e2e8f0; white-space: nowrap;">{h === 'column' ? $t('eda.th.column') : h === 'nulls' ? $t('eda.th.nulls') : $t(`eda.stat.${h}`)}</th>
                   {/each}
                 </tr>
               </thead>
@@ -371,7 +367,7 @@
                 {#each eda.numeric_stats as s}
                   <tr style="border-bottom: 1px solid #f1f5f9;">
                     <td style="padding: 8px 10px; font-weight: 600; color: #1e293b; white-space: nowrap;">{s.column}</td>
-                    <td style="padding: 8px 10px; text-align: right; color: #64748b;">{s.count.toLocaleString()}</td>
+                    <td style="padding: 8px 10px; text-align: right; color: #64748b;">{s.count.toLocaleString($settings.language)}</td>
                     <td style="padding: 8px 10px; text-align: right; color: {s.nulls > 0 ? '#d97706' : '#10b981'}; font-weight: 600;">{s.nulls}</td>
                     <td style="padding: 8px 10px; text-align: right;">{s.mean}</td>
                     <td style="padding: 8px 10px; text-align: right;">{s.median}</td>
@@ -388,7 +384,7 @@
             </table>
           </div>
 
-          <h4 style="margin: 0 0 14px; font-size: 14px; color: #334155;">Distribuciones</h4>
+          <h4 style="margin: 0 0 14px; font-size: 14px; color: #334155;">{$t('eda.distributions')}</h4>
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px;">
             {#each Object.keys(eda.distributions) as col}
               <div style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px;">
@@ -401,7 +397,7 @@
 
       {:else if activeSection === "categorical"}
         {#if eda.categorical_stats.length === 0}
-          <p style="color: #64748b;">No hay columnas categoricas en este dataset.</p>
+          <p style="color: #64748b;">{$t('eda.noCategorical')}</p>
         {:else}
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px;">
             {#each eda.categorical_stats as cs}
@@ -409,9 +405,9 @@
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px;">
                   <p style="margin: 0; font-size: 13px; font-weight: 700; color: #1e293b;">{cs.column}</p>
                   <div style="display: flex; gap: 8px;">
-                    <span style="font-size: 11px; background: #eff6ff; color: #1d4ed8; padding: 2px 7px; border-radius: 12px;">{cs.unique} unicos</span>
+                    <span style="font-size: 11px; background: #eff6ff; color: #1d4ed8; padding: 2px 7px; border-radius: 12px;">{$t('eda.uniqueCount', { count: cs.unique })}</span>
                     {#if cs.nulls > 0}
-                      <span style="font-size: 11px; background: #fef3c7; color: #92400e; padding: 2px 7px; border-radius: 12px;">{cs.nulls} nulos</span>
+                      <span style="font-size: 11px; background: #fef3c7; color: #92400e; padding: 2px 7px; border-radius: 12px;">{$t('eda.nullCount', { count: cs.nulls })}</span>
                     {/if}
                   </div>
                 </div>
@@ -424,7 +420,7 @@
                     <div style="flex: 1; background: #f1f5f9; border-radius: 999px; height: 8px;">
                       <div style="width: {((item.value / maxVal) * 100).toFixed(1)}%; height: 100%; border-radius: 999px; background: #3b82f6;"></div>
                     </div>
-                    <span style="font-size: 11px; color: #64748b; min-width: 40px; text-align: right;">{item.value.toLocaleString()}</span>
+                    <span style="font-size: 11px; color: #64748b; min-width: 40px; text-align: right;">{item.value.toLocaleString($settings.language)}</span>
                   </div>
                 {/each}
               </div>
@@ -434,31 +430,31 @@
 
       {:else if activeSection === "correlation"}
         {#if !eda.correlation?.columns?.length || eda.correlation.columns.length < 2}
-          <p style="color: #64748b;">Se necesitan al menos 2 columnas numericas para calcular correlaciones.</p>
+          <p style="color: #64748b;">{$t('eda.corrNeedMore')}</p>
         {:else}
-          <h4 style="margin: 0 0 12px; font-size: 14px; color: #334155;">Matriz de Correlacion de Pearson</h4>
+          <h4 style="margin: 0 0 12px; font-size: 14px; color: #334155;">{$t('eda.corrTitle')}</h4>
           <div style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px;">
             <div bind:this={corrContainer} style="height: {Math.max(300, eda.correlation.columns.length * 40 + 80)}px;"></div>
           </div>
           <p style="margin-top: 12px; font-size: 12px; color: #64748b;">
-            Rojo = correlacion positiva fuerte · Azul = correlacion negativa · Blanco = sin correlacion
+            {$t('eda.corrLegend')}
           </p>
         {/if}
 
       {:else if activeSection === "sample"}
         <div class="sample-toolbar">
           <div class="sample-group">
-            <span class="sample-label">Filas</span>
+            <span class="sample-label">{$t('eda.sample.rows')}</span>
             {#each sampleChoices as n}
               <button class="sample-chip" class:sample-chip-active={sampleSize === n}
                 on:click={() => chooseSize(n)}>{n}</button>
             {/each}
             <input class="sample-input" type="number" min="1" max={sampleLimit} step="1"
-              aria-label="Cantidad de filas de la muestra"
+              aria-label={$t('eda.sample.rowsAria')}
               bind:value={sampleSize} on:input={scheduleSample} />
           </div>
           <div class="sample-group">
-            <span class="sample-label">Selección</span>
+            <span class="sample-label">{$t('eda.sample.selection')}</span>
             {#each sampleModes as m}
               <button class="sample-chip" class:sample-chip-active={sampleMode === m.id}
                 on:click={() => chooseMode(m.id)}>{m.label}</button>
@@ -467,8 +463,8 @@
         </div>
         <p class="sample-status" class:sample-status-error={!!sampleError}>
           {#if sampleError}{sampleError}
-          {:else if sampleLoading}Actualizando muestra...
-          {:else}Mostrando {eda.sample.rows.length.toLocaleString()} de {eda.sample.total.toLocaleString()} filas.{/if}
+          {:else if sampleLoading}{$t('eda.sample.updating')}
+          {:else}{$t('eda.sample.showing', { shown: eda.sample.rows.length.toLocaleString($settings.language), total: eda.sample.total.toLocaleString($settings.language) })}{/if}
         </p>
         <div style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; overflow: auto;">
           <table style="border-collapse: collapse; font-size: 12px; white-space: nowrap;">

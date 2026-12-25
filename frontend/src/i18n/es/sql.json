@@ -1,0 +1,19 @@
+{
+  "sql.invalidRequest": "Solicitud no válida",
+  "sql.executed": "Consulta ejecutada. Filas afectadas: {affected}",
+  "sql.datasetCreated": "Dataset \"{name}\" creado con {rows} filas.",
+  "sql.accessKey": "Clave de acceso SQL",
+  "sql.connecting": "Conectando...",
+  "sql.connect": "Conectar",
+  "sql.inactive": "(local, inactivo)",
+  "sql.tables": "Tablas ({count})",
+  "sql.query": "Consultar",
+  "sql.queryLabel": "Consulta SQL",
+  "sql.queryPlaceholder": "SELECT ... (Ctrl + Enter para ejecutar)",
+  "sql.processing": "Procesando...",
+  "sql.run": "Ejecutar",
+  "sql.datasetName": "Nombre del dataset",
+  "sql.createDataset": "Crear dataset",
+  "sql.rows": "{count} filas",
+  "sql.truncated": "(resultado recortado)"
+}

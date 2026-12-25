@@ -1,0 +1,8 @@
+{
+  "optimize.title": "Optimize hyperparameters",
+  "optimize.method": "Method",
+  "optimize.random": "Random search",
+  "optimize.grid": "Grid search",
+  "optimize.iterations": "Combinations per model",
+  "optimize.scoring": "Metric to optimize"
+}

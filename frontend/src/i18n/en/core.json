@@ -134,5 +134,16 @@
   "period.D": "Day",
   "period.W": "Week",
   "period.M": "Month",
-  "period.Y": "Year"
+  "period.Y": "Year",
+  "core.serverError": "The server responded with error {status}.",
+  "core.mapError": "The map could not be loaded ({status}).",
+  "ds.note.separator": "separator {name}",
+  "ds.note.decimalComma": "decimal comma",
+  "ds.note.encoding": "encoding {name}",
+  "ds.note.skipRows": "{n} row(s) skipped at the start",
+  "ds.note.noHeader": "no header",
+  "ds.loadedWith": "{n} {what} with {engine}.",
+  "ds.whatDatasets": "dataset(s) loaded",
+  "ds.whatExtracted": "file(s) extracted and loaded",
+  "ds.noCsvInArchive": "The compressed file contains no CSVs."
 }

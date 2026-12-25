@@ -90,8 +90,8 @@
       });
       let data: any = null;
       try { data = await res.json(); } catch { /* respuesta sin JSON */ }
-      if (!res.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : `El servidor respondió con el error ${res.status}.`);
-      if (handleLoaded(data, 'dataset(s) cargados')) {
+      if (!res.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : $t('core.serverError', { status: res.status }));
+      if (handleLoaded(data, $t('ds.whatDatasets'))) {
         remoteUrl = '';
         remoteName = '';
       }
@@ -129,11 +129,11 @@
     const r = info.read;
     if (!r) return '';
     const parts: string[] = [];
-    if (r.separator !== ',') parts.push(`separador ${labelOf(load?.separators, r.separator)}`);
-    if (r.decimal === ',') parts.push('decimal con coma');
-    if (r.encoding !== 'utf-8-sig') parts.push(`codificación ${labelOf(load?.encodings, r.encoding)}`);
-    if (r.skip_rows > 0) parts.push(`${r.skip_rows} fila(s) omitidas al inicio`);
-    if (!r.header) parts.push('sin cabecera');
+    if (r.separator !== ',') parts.push($t('ds.note.separator', { name: labelOf(load?.separators, r.separator) }));
+    if (r.decimal === ',') parts.push($t('ds.note.decimalComma'));
+    if (r.encoding !== 'utf-8-sig') parts.push($t('ds.note.encoding', { name: labelOf(load?.encodings, r.encoding) }));
+    if (r.skip_rows > 0) parts.push($t('ds.note.skipRows', { n: r.skip_rows }));
+    if (!r.header) parts.push($t('ds.note.noHeader'));
     return parts.length ? `${info.name}: ${parts.join(', ')}` : '';
   }
 
@@ -155,7 +155,7 @@
       throw new Error(
         typeof detail === 'string' ? detail
           : Array.isArray(detail) ? detail.map((d: any) => d.msg).join(' | ')
-          : `El servidor respondió con el error ${res.status}.`
+          : $t('core.serverError', { status: res.status })
       );
     }
     return data;
@@ -165,7 +165,7 @@
     if (data.errors?.length) error = data.errors.map((e: any) => `${e.name}: ${e.error}`).join('\n');
     if (!data.loaded?.length) return false;
     const notes = data.loaded.map(readNote).filter(Boolean);
-    showSuccess([`${data.loaded.length} ${what} con ${engineLabel(data.engine)}.`, ...notes].join('\n'));
+    showSuccess([$t('ds.loadedWith', { n: data.loaded.length, what, engine: engineLabel(data.engine) }), ...notes].join('\n'));
     dispatch('refresh');
     return true;
   }
@@ -178,7 +178,7 @@
     for (const f of csvInput.files) form.append('files', f);
     appendReadOptions(form);
     try {
-      handleLoaded(await postForm('upload-csv', form), 'dataset(s) cargados');
+      handleLoaded(await postForm('upload-csv', form), $t('ds.whatDatasets'));
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     } finally {
@@ -200,7 +200,7 @@
       const data = await postForm('upload-archive', form);
       archiveId = data.archive_id;
       archiveCsvList = data.files;
-      if (!archiveCsvList.length) error = 'El archivo comprimido no contiene CSVs.';
+      if (!archiveCsvList.length) error = $t('ds.noCsvInArchive');
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     } finally {
@@ -230,7 +230,7 @@
     appendReadOptions(form);
     try {
       const data = await postForm('extract-from-archive', form);
-      if (handleLoaded(data, 'archivo(s) extraídos y cargados')) {
+      if (handleLoaded(data, $t('ds.whatExtracted'))) {
         archiveId = null; archiveCsvList = []; selectedArchiveCsvs = [];
         if (archiveInput) archiveInput.value = '';
       }

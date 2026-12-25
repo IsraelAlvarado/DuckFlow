@@ -134,5 +134,16 @@
   "period.D": "Día",
   "period.W": "Semana",
   "period.M": "Mes",
-  "period.Y": "Año"
+  "period.Y": "Año",
+  "core.serverError": "El servidor respondió con el error {status}.",
+  "core.mapError": "No se pudo cargar el mapa ({status}).",
+  "ds.note.separator": "separador {name}",
+  "ds.note.decimalComma": "decimal con coma",
+  "ds.note.encoding": "codificación {name}",
+  "ds.note.skipRows": "{n} fila(s) omitidas al inicio",
+  "ds.note.noHeader": "sin cabecera",
+  "ds.loadedWith": "{n} {what} con {engine}.",
+  "ds.whatDatasets": "dataset(s) cargados",
+  "ds.whatExtracted": "archivo(s) extraídos y cargados",
+  "ds.noCsvInArchive": "El archivo comprimido no contiene CSVs."
 }

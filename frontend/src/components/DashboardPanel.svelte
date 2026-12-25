@@ -54,7 +54,7 @@
     const res = await fetch(`${apiBase}/api/v1/${path}`, init);
     let data: any = null;
     try { data = await res.json(); } catch { /* sin cuerpo JSON */ }
-    if (!res.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : `El servidor respondió con el error ${res.status}.`);
+    if (!res.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : $t('core.serverError', { status: res.status }));
     return data;
   }
 
@@ -62,7 +62,7 @@
     mapError = '';
     try {
       const res = await fetch(cfg.geo.map_url);
-      if (!res.ok) throw new Error(`No se pudo cargar el mapa (${res.status}).`);
+      if (!res.ok) throw new Error($t('core.mapError', { status: res.status }));
       echarts.registerMap(MAP_NAME, await res.json());
       mapReady = true;
     } catch (e) {

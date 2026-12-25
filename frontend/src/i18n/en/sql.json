@@ -1,0 +1,19 @@
+{
+  "sql.invalidRequest": "Invalid request",
+  "sql.executed": "Query executed. Affected rows: {affected}",
+  "sql.datasetCreated": "Dataset \"{name}\" created with {rows} rows.",
+  "sql.accessKey": "SQL access key",
+  "sql.connecting": "Connecting...",
+  "sql.connect": "Connect",
+  "sql.inactive": "(local, inactive)",
+  "sql.tables": "Tables ({count})",
+  "sql.query": "Query",
+  "sql.queryLabel": "SQL query",
+  "sql.queryPlaceholder": "SELECT ... (Ctrl + Enter to run)",
+  "sql.processing": "Processing...",
+  "sql.run": "Run",
+  "sql.datasetName": "Dataset name",
+  "sql.createDataset": "Create dataset",
+  "sql.rows": "{count} rows",
+  "sql.truncated": "(result truncated)"
+}

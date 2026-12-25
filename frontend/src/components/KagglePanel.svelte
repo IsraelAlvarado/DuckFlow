@@ -1,6 +1,8 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import './styles/KagglePanel.css';
+  import { t } from '../state/i18n';
+  import { settings } from '../state/settings';
 
   export let datasets: any[] = [];
   export let apiBase = 'http://127.0.0.1:8000';
@@ -66,8 +68,8 @@
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail);
       const count = data.loaded?.length ?? 0;
-      downloadSuccess = `${count} archivo(s) cargado(s) desde "${downloadRef}".`;
-      if (data.errors?.length) downloadSuccess += ` (${data.errors.length} errores)`;
+      downloadSuccess = $t('kaggle.loaded', { count, ref: downloadRef });
+      if (data.errors?.length) downloadSuccess += ` ${$t('kaggle.errors', { count: data.errors.length })}`;
       dispatch('refresh');
     } catch (e) {
       downloadError = String(e);
@@ -111,18 +113,18 @@
 
 <div class="kaggle-panel">
   <section class="card">
-    <h4 class="section-title">Buscar en Kaggle</h4>
-    <p class="section-desc">Encuentra datasets publicos de Kaggle para importar directamente.</p>
+    <h4 class="section-title">{$t('kaggle.searchTitle')}</h4>
+    <p class="section-desc">{$t('kaggle.searchDesc')}</p>
 
     <div class="search-row">
       <input
         class="text-input flex-1"
         bind:value={searchQuery}
         on:keydown={handleSearchKey}
-        placeholder="Ej: supply chain, sales forecasting..."
+        placeholder={$t('kaggle.searchPlaceholder')}
       />
       <button class="btn btn-primary" on:click={searchKaggle} disabled={searchLoading}>
-        {searchLoading ? 'Buscando...' : 'Buscar'}
+        {searchLoading ? $t('kaggle.searching') : $t('kaggle.search')}
       </button>
     </div>
 
@@ -138,38 +140,38 @@
               <span class="result-ref">{ds.ref ?? ds.title ?? '—'}</span>
               <span class="result-meta">
                 {#if ds.size} {ds.size} &nbsp;·&nbsp; {/if}
-                {#if ds.lastUpdated} Actualizado: {ds.lastUpdated} {/if}
+                {#if ds.lastUpdated} {$t('kaggle.updated')} {ds.lastUpdated} {/if}
               </span>
             </div>
             <button
               class="btn btn-sm btn-ghost"
               on:click={() => useDatasetRef(ds.ref ?? '')}
-              title="Usar este dataset"
+              title={$t('kaggle.useThis')}
             >
-              Usar
+              {$t('kaggle.use')}
             </button>
           </div>
         {/each}
       </div>
     {:else if !searchLoading && searchQuery}
-      <p class="muted-text">Sin resultados. Intenta con otro termino.</p>
+      <p class="muted-text">{$t('kaggle.noResults')}</p>
     {/if}
   </section>
 
   <section class="card">
-    <h4 class="section-title">Descargar Dataset</h4>
+    <h4 class="section-title">{$t('kaggle.downloadTitle')}</h4>
     <p class="section-desc">
-      Descarga cualquier dataset de Kaggle usando su referencia <code>propietario/slug</code>.
+      {@html $t('kaggle.downloadDesc')}
     </p>
 
     <div class="search-row">
       <input
         class="text-input flex-1"
         bind:value={downloadRef}
-        placeholder="Ej: rtatman/chocolate-bar-ratings"
+        placeholder={$t('kaggle.downloadPlaceholder')}
       />
       <button class="btn btn-primary" on:click={downloadDataset} disabled={downloadLoading || !downloadRef.trim()}>
-        {downloadLoading ? 'Descargando...' : 'Descargar'}
+        {downloadLoading ? $t('kaggle.downloading') : $t('kaggle.download')}
       </button>
     </div>
 
@@ -177,7 +179,7 @@
       <div class="progress-bar">
         <div class="progress-bar-fill"></div>
       </div>
-      <p class="muted-text" style="margin-top: 6px;">Descargando y descomprimiendo... puede tomar varios segundos.</p>
+      <p class="muted-text" style="margin-top: 6px;">{$t('kaggle.downloadingHint')}</p>
     {/if}
 
     {#if downloadError}
@@ -188,49 +190,47 @@
     {/if}
 
     <div class="info-box">
-      <strong>Autenticacion:</strong> Configura <code>KAGGLE_USERNAME</code> y
-      <code>api_token_kaggle</code> en tu archivo <code>.env</code>.
-      Los datasets privados requieren permisos activos en tu cuenta.
+      <strong>{$t('kaggle.authTitle')}</strong> {@html $t('kaggle.authDesc')}
     </div>
   </section>
 
   <section class="card">
-    <h4 class="section-title">Publicar en Kaggle</h4>
+    <h4 class="section-title">{$t('kaggle.publishTitle')}</h4>
     <p class="section-desc">
-      Sube el dataset activo como dataset en tu cuenta de Kaggle.
+      {$t('kaggle.publishDesc')}
     </p>
 
     {#if !selectedDatasetId}
-      <div class="empty-state">Selecciona un dataset activo para publicarlo.</div>
+      <div class="empty-state">{$t('kaggle.selectDataset')}</div>
     {:else}
       <div class="selected-badge">
-        Dataset seleccionado: <strong>{selectedMeta?.name}</strong>
-        &nbsp;·&nbsp; {selectedMeta?.total_rows?.toLocaleString()} filas
+        {$t('kaggle.selectedDataset')} <strong>{selectedMeta?.name}</strong>
+        &nbsp;·&nbsp; {$t('kaggle.rows', { count: selectedMeta?.total_rows?.toLocaleString($settings.language) ?? '' })}
       </div>
 
       <div class="form-grid">
         <div class="form-field">
-          <label class="field-label" for="up-username">Usuario de Kaggle</label>
-          <input id="up-username" class="text-input" bind:value={uploadUsername} placeholder="tu_usuario_kaggle" />
+          <label class="field-label" for="up-username">{$t('kaggle.username')}</label>
+          <input id="up-username" class="text-input" bind:value={uploadUsername} placeholder={$t('kaggle.usernamePlaceholder')} />
         </div>
         <div class="form-field">
-          <label class="field-label" for="up-title">Titulo del dataset</label>
-          <input id="up-title" class="text-input" bind:value={uploadTitle} placeholder="Mi Dataset de Ventas" />
+          <label class="field-label" for="up-title">{$t('kaggle.datasetTitle')}</label>
+          <input id="up-title" class="text-input" bind:value={uploadTitle} placeholder={$t('kaggle.datasetTitlePlaceholder')} />
         </div>
         <div class="form-field">
-          <label class="field-label" for="up-slug">Slug (ID en URL)</label>
-          <input id="up-slug" class="text-input" bind:value={uploadSlug} placeholder="mi-dataset-ventas" />
+          <label class="field-label" for="up-slug">{$t('kaggle.slug')}</label>
+          <input id="up-slug" class="text-input" bind:value={uploadSlug} placeholder={$t('kaggle.slugPlaceholder')} />
         </div>
       </div>
 
       <div class="checkbox-row">
         <label class="checkbox-label">
           <input type="checkbox" bind:checked={uploadPublic} />
-          Hacer publico
+          {$t('kaggle.makePublic')}
         </label>
         <label class="checkbox-label">
           <input type="checkbox" bind:checked={uploadNewVersion} />
-          Crear nueva version (si ya existe)
+          {$t('kaggle.newVersion')}
         </label>
       </div>
 
@@ -239,7 +239,7 @@
         on:click={uploadDataset}
         disabled={uploadLoading || !uploadTitle || !uploadUsername}
       >
-        {uploadLoading ? 'Subiendo...' : 'Publicar en Kaggle'}
+        {uploadLoading ? $t('kaggle.uploading') : $t('kaggle.publish')}
       </button>
 
       {#if uploadError}
@@ -248,9 +248,9 @@
 
       {#if uploadResult}
         <div class="alert alert-success">
-          Dataset publicado correctamente.
+          {$t('kaggle.published')}
           <a href={uploadResult.url} target="_blank" rel="noopener noreferrer" class="link">
-            Ver en Kaggle
+            {$t('kaggle.viewOnKaggle')}
           </a>
         </div>
       {/if}

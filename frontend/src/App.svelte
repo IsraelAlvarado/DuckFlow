@@ -13,6 +13,7 @@
   import DashboardPanel from './components/DashboardPanel.svelte';
   import SettingsMenu from './components/SettingsMenu.svelte';
   import { t } from './state/i18n';
+  import { settings } from './state/settings';
   import Chart from './components/Chart.svelte';
   import type { EChartsOption } from 'echarts';
 
@@ -60,20 +61,20 @@
   let exportLoading     = false;
   let exportError       = '';
   const ALL_SECTIONS = [
-    { id: 'overview',      label: 'Resumen general'          },
-    { id: 'missing',       label: 'Valores faltantes'        },
-    { id: 'numeric',       label: 'Estadísticas numéricas'   },
-    { id: 'categorical',   label: 'Estadísticas categóricas' },
-    { id: 'correlation',   label: 'Correlación'              },
-    { id: 'distributions', label: 'Distribuciones'           },
-    { id: 'outliers',      label: 'Outliers (IQR)'           },
-    { id: 'normality',     label: 'Test de normalidad'       },
-    { id: 'clean',         label: 'Limpieza'                 },
-    { id: 'transform',     label: 'Transformar'              },
-    { id: 'merge',         label: 'Combinar'                 },
-    { id: 'train',         label: 'Entrenar'                 },
-    { id: 'cluster',       label: 'Clustering y PCA'         },
-    { id: 'chart',         label: 'Gráficos'                 },
+    { id: 'overview' },
+    { id: 'missing' },
+    { id: 'numeric' },
+    { id: 'categorical' },
+    { id: 'correlation' },
+    { id: 'distributions' },
+    { id: 'outliers' },
+    { id: 'normality' },
+    { id: 'clean' },
+    { id: 'transform' },
+    { id: 'merge' },
+    { id: 'train' },
+    { id: 'cluster' },
+    { id: 'chart' },
   ];
   type ChartSpec = { type: string; category: string; x: string; y: string };
   let chartHistory: Record<string, ChartSpec[]> = {};
@@ -108,11 +109,11 @@
           charts: chartHistory[selectedDatasetId] ?? [],
         }),
       });
-      if (!res.ok) { const d = await res.json(); throw new Error(d.detail ?? 'Error al exportar'); }
+      if (!res.ok) { const d = await res.json(); throw new Error(d.detail ?? $t('app.exportFailed')); }
       const blob = await res.blob();
       const cd   = res.headers.get('Content-Disposition') ?? '';
       const m    = cd.match(/filename="(.+?)"/);
-      const fn   = m ? m[1] : `analisis.${exportFormat}`;
+      const fn   = m ? m[1] : `${$t('app.exportFileName')}.${exportFormat}`;
       const url  = URL.createObjectURL(blob);
       const a    = document.createElement('a');
       a.href = url; a.download = fn; a.click();
@@ -149,6 +150,41 @@
       chartNumCol2 = meta.numeric_columns[1] ?? meta.numeric_columns[0] ?? '';
   }
 
+  type TitleMeta = { key: string; params: Record<string, string>; yName?: string; seriesName?: string };
+  let chartTitleMeta: TitleMeta | null = null;
+
+  function chartTitleSpec(type: string): TitleMeta | null {
+    const cat = { cat: chartCatCol };
+    const num = { num: chartNumCol };
+    switch (type) {
+      case 'bar': return { key: 'app.chartTitle.bar', params: cat };
+      case 'pie': return { key: 'app.chartTitle.pie', params: cat };
+      case 'line': return { key: 'app.chartTitle.line', params: num };
+      case 'scatter': return { key: 'app.chartTitle.scatter', params: { x: chartNumCol, y: chartNumCol2 } };
+      case 'box': return { key: 'app.chartTitle.box', params: {} };
+      case 'heatmap': return { key: 'app.chartTitle.heatmap', params: {} };
+      case 'treemap': return { key: 'app.chartTitle.treemap', params: cat };
+      case 'histogram': return { key: 'app.chartTitle.histogram', params: num, yName: 'app.frequency' };
+      case 'funnel': return { key: 'app.chartTitle.funnel', params: cat };
+      case 'radar': return { key: 'app.chartTitle.radar', params: {}, seriesName: 'app.mean' };
+      default: return null;
+    }
+  }
+
+  function localizeChart(opts: any, meta: TitleMeta | null, tr: (k: string, p?: Record<string, string>) => string): any {
+    if (!meta || !opts?.title) return opts;
+    const localized: any = { ...opts, title: { ...opts.title, text: tr(meta.key, meta.params) } };
+    if (meta.yName) localized.yAxis = { ...opts.yAxis, name: tr(meta.yName) };
+    if (meta.seriesName) {
+      localized.series = opts.series.map((sr: any) => ({
+        ...sr, data: sr.data.map((d: any) => ({ ...d, name: tr(meta.seriesName as string) })),
+      }));
+    }
+    return localized;
+  }
+
+  $: localizedChartOptions = localizeChart(chartOptions, chartTitleMeta, $t);
+
   async function buildChart(): Promise<void> {
     if (!selectedDatasetId) return;
     chartLoading = true; chartError = '';
@@ -156,7 +192,7 @@
     const spec: ChartSpec = { type: chartType, category: chartCatCol, x: chartNumCol, y: chartNumCol2 };
     try {
       const res = await fetch(`${API}/api/v1/eda/${selectedDatasetId}`);
-      if (!res.ok) throw new Error('Error cargando EDA');
+      if (!res.ok) throw new Error($t('app.edaLoadError'));
       const eda = await res.json();
 
       const catStat  = eda.categorical_stats?.find((s: any) => s.column === chartCatCol);
@@ -164,10 +200,11 @@
       const dist     = eda.distributions?.[chartNumCol];
       const numStats = eda.numeric_stats ?? [];
 
+      chartTitleMeta = chartTitleSpec(chartType);
       switch (chartType) {
         case 'bar':
           chartOptions = {
-            title: { text: `${chartCatCol} — Top valores`, left: 'center', textStyle: { fontSize: 13 } },
+            title: { left: 'center', textStyle: { fontSize: 13 } },
             tooltip: { trigger: 'axis' },
             grid: { top: 48, bottom: 70, left: 60, right: 20 },
             xAxis: { type: 'category', data: catData.map(d => d.name), axisLabel: { rotate: 30, fontSize: 11 } },
@@ -177,7 +214,7 @@
 
         case 'pie':
           chartOptions = {
-            title: { text: `${chartCatCol}`, left: 'center', textStyle: { fontSize: 13 } },
+            title: { left: 'center', textStyle: { fontSize: 13 } },
             tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
             legend: { bottom: 0, type: 'scroll' },
             series: [{ name: chartCatCol, type: 'pie', radius: ['35%','65%'],
@@ -187,9 +224,9 @@
           }; break;
 
         case 'line':
-          if (!dist) throw new Error('Sin distribución para esta columna');
+          if (!dist) throw new Error($t('app.noDistributionColumn'));
           chartOptions = {
-            title: { text: `Distribución de ${chartNumCol}`, left: 'center', textStyle: { fontSize: 13 } },
+            title: { left: 'center', textStyle: { fontSize: 13 } },
             tooltip: { trigger: 'axis' },
             grid: { top: 48, bottom: 70, left: 60, right: 20 },
             xAxis: { type: 'category',
@@ -208,13 +245,13 @@
           const header = rows[0].split(',');
           const xi = header.indexOf(chartNumCol);
           const yi = header.indexOf(chartNumCol2);
-          if (xi < 0 || yi < 0) throw new Error('Columnas no encontradas en CSV');
+          if (xi < 0 || yi < 0) throw new Error($t('app.columnsNotFound'));
           const scatterData = rows.slice(1).map(r => {
             const cols = r.split(',');
             return [parseFloat(cols[xi]), parseFloat(cols[yi])];
           }).filter(([x,y]) => !isNaN(x) && !isNaN(y));
           chartOptions = {
-            title: { text: `${chartNumCol} vs ${chartNumCol2}`, left: 'center', textStyle: { fontSize: 13 } },
+            title: { left: 'center', textStyle: { fontSize: 13 } },
             tooltip: { trigger: 'item', formatter: (p: any) => `${chartNumCol}: ${p.value[0]}<br/>${chartNumCol2}: ${p.value[1]}` },
             grid: { top: 48, bottom: 50, left: 70, right: 20 },
             xAxis: { type: 'value', name: chartNumCol, nameLocation: 'middle', nameGap: 30 },
@@ -233,7 +270,7 @@
             })
             .filter((v): v is [number, number, number, number, number] => v !== null);
           chartOptions = {
-            title: { text: 'Box plots — variables numéricas', left: 'center', textStyle: { fontSize: 13 } },
+            title: { left: 'center', textStyle: { fontSize: 13 } },
             tooltip: { trigger: 'item' },
             grid: { top: 48, bottom: 70, left: 60, right: 20 },
             xAxis: { type: 'category', data: boxCols, axisLabel: { rotate: 30, fontSize: 10 } },
@@ -246,14 +283,14 @@
 
         case 'heatmap': {
           const corr = eda.correlation;
-          if (!corr?.columns?.length) throw new Error('Se necesitan columnas numéricas para correlación');
+          if (!corr?.columns?.length) throw new Error($t('app.needNumericCorrelation'));
           const cols = corr.columns;
           const heatData: [number,number,number][] = [];
           for (let i = 0; i < cols.length; i++)
             for (let j = 0; j < cols.length; j++)
               heatData.push([i, j, corr.matrix[i][j] ?? 0]);
           chartOptions = {
-            title: { text: 'Matriz de correlación', left: 'center', textStyle: { fontSize: 13 } },
+            title: { left: 'center', textStyle: { fontSize: 13 } },
             tooltip: { formatter: (p: any) => `${cols[p.value[1]]} / ${cols[p.value[0]]}<br/>r = ${p.value[2]}` },
             grid: { top: 48, bottom: 80, left: 120, right: 20 },
             xAxis: { type: 'category', data: cols, axisLabel: { rotate: 45, fontSize: 10 } },
@@ -266,9 +303,9 @@
         }
 
         case 'treemap':
-          if (!catData.length) throw new Error('Sin datos categóricos');
+          if (!catData.length) throw new Error($t('app.noCategoricalData'));
           chartOptions = {
-            title: { text: `Treemap — ${chartCatCol}`, left: 'center', textStyle: { fontSize: 13 } },
+            title: { left: 'center', textStyle: { fontSize: 13 } },
             tooltip: { formatter: (p: any) => `${p.name}: ${p.value}` },
             series: [{
               type: 'treemap',
@@ -281,23 +318,23 @@
           }; break;
 
         case 'histogram':
-          if (!dist) throw new Error('Sin datos de distribución');
+          if (!dist) throw new Error($t('app.noDistributionData'));
           chartOptions = {
-            title: { text: `Histograma — ${chartNumCol}`, left: 'center', textStyle: { fontSize: 13 } },
+            title: { left: 'center', textStyle: { fontSize: 13 } },
             tooltip: { trigger: 'axis' },
             grid: { top: 48, bottom: 70, left: 60, right: 20 },
             xAxis: { type: 'category',
                      data: dist.bins.slice(0,-1).map((b: number) => `${b.toFixed(1)}`),
                      axisLabel: { rotate: 30, fontSize: 10, interval: 2 } },
-            yAxis: { type: 'value', name: 'Frecuencia' },
+            yAxis: { type: 'value' },
             series: [{ type: 'bar', data: dist.counts, barCategoryGap: '2%',
                        itemStyle: { color: '#10b981', borderRadius: [2,2,0,0] } }],
           }; break;
 
         case 'funnel':
-          if (!catData.length) throw new Error('Sin datos categóricos');
+          if (!catData.length) throw new Error($t('app.noCategoricalData'));
           chartOptions = {
-            title: { text: `Embudo — ${chartCatCol}`, left: 'center', textStyle: { fontSize: 13 } },
+            title: { left: 'center', textStyle: { fontSize: 13 } },
             tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
             series: [{
               type: 'funnel', left: '10%', width: '80%', top: 48,
@@ -309,7 +346,7 @@
 
         case 'radar': {
           const radarCols = selectedMeta?.numeric_columns.slice(0, 7) ?? [];
-          if (radarCols.length < 3) throw new Error('Se necesitan al menos 3 columnas numéricas');
+          if (radarCols.length < 3) throw new Error($t('app.needThreeNumeric'));
           const indicators = radarCols.map(col => {
             const s = numStats.find((n: any) => n.column === col);
             return { name: col, max: s ? s.max : 1 };
@@ -319,11 +356,11 @@
             return s ? s.mean ?? 0 : 0;
           });
           chartOptions = {
-            title: { text: 'Radar — medias de variables numéricas', left: 'center', textStyle: { fontSize: 13 } },
+            title: { left: 'center', textStyle: { fontSize: 13 } },
             tooltip: {},
             radar: { indicator: indicators, center: ['50%','55%'], radius: '65%' },
             series: [{ type: 'radar',
-                       data: [{ value: values, name: 'Media',
+                       data: [{ value: values, name: '',
                                 areaStyle: { opacity: 0.25 },
                                 lineStyle: { color: '#6366f1', width: 2 },
                                 itemStyle: { color: '#6366f1' } }] }],
@@ -354,24 +391,24 @@
   <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
   <div class="export-panel" on:click|stopPropagation>
     <div class="export-panel-header">
-      <h3 class="export-panel-title">Exportar análisis</h3>
+      <h3 class="export-panel-title">{$t('app.exportTitle')}</h3>
       <button class="export-close" on:click={() => (showExportPanel = false)}>×</button>
     </div>
-    <p class="export-desc">Genera un archivo con el análisis completo, incluyendo resultados reales calculados y código reproducible.</p>
-    <p class="export-label">Formato</p>
+    <p class="export-desc">{$t('app.exportDesc')}</p>
+    <p class="export-label">{$t('app.format')}</p>
     <div class="format-row">
-      {#each [['ipynb','nb','Jupyter Notebook','.ipynb — celdas ejecutables'],['py','py','Script Python','.py — archivo plano']] as [val,icon,title,sub]}
+      {#each [['ipynb','nb','Jupyter Notebook','app.formatIpynbSub'],['py','py','Script Python','app.formatPySub']] as [val,icon,title,sub]}
         <button class="format-btn" class:format-active={exportFormat === val}
           on:click={() => (exportFormat = val as 'py'|'ipynb')}>
           <span class="format-icon">{icon}</span>
-          <span><strong>{title}</strong><small>{sub}</small></span>
+          <span><strong>{title}</strong><small>{$t(sub)}</small></span>
         </button>
       {/each}
     </div>
     <div class="sections-header">
-      <p class="export-label">Secciones</p>
+      <p class="export-label">{$t('app.sections')}</p>
       <button class="toggle-all-btn" on:click={toggleAllSections}>
-        {selectedSections.length === ALL_SECTIONS.length ? 'Ninguna' : 'Todas'}
+        {selectedSections.length === ALL_SECTIONS.length ? $t('app.none') : $t('app.all')}
       </button>
     </div>
     <div class="sections-grid">
@@ -380,7 +417,7 @@
           <input type="checkbox" checked={selectedSections.includes(sec.id)}
             on:change={() => toggleSection(sec.id)} />
           <span class="section-num">{String(i+1).padStart(2,'0')}</span>
-          {sec.label}
+          {$t(`app.section.${sec.id}`)}
         </label>
       {/each}
     </div>
@@ -388,9 +425,9 @@
     <button class="download-btn"
       disabled={exportLoading || selectedSections.length === 0 || !selectedDatasetId}
       on:click={downloadAnalysis}>
-      {exportLoading ? 'Generando...' : `Descargar .${exportFormat}`}
+      {exportLoading ? $t('app.generating') : $t('app.download', { format: exportFormat })}
     </button>
-    {#if selectedSections.length === 0}<p class="export-warn">Selecciona al menos una sección.</p>{/if}
+    {#if selectedSections.length === 0}<p class="export-warn">{$t('app.selectSection')}</p>{/if}
   </div>
 {/if}
 
@@ -423,7 +460,7 @@
       {#if selectedMeta}
         <div class="topbar-meta">
           <span class="meta-name">{selectedMeta.name}</span>
-          <span class="meta-dim">{selectedMeta.total_rows.toLocaleString()} × {selectedMeta.total_features}</span>
+          <span class="meta-dim">{selectedMeta.total_rows.toLocaleString($settings.language)} × {selectedMeta.total_features}</span>
           <button class="analysis-btn" on:click={() => (showExportPanel = !showExportPanel)}>
             {$t('app.exportAnalysis')}
           </button>
@@ -509,7 +546,7 @@
         <div class="scroll-panel">
           {#if !selectedDatasetId}
             <div class="empty-panel">
-              <p>Selecciona un dataset para visualizar gráficas.</p>
+              <p>{$t('app.selectDatasetCharts')}</p>
             </div>
           {:else}
             <div class="chart-config">
@@ -518,7 +555,7 @@
                   <button
                     class="ct-btn"
                     class:ct-active={chartType === ct.id}
-                    on:click={() => { chartType = ct.id; chartOptions = {}; chartError = ''; }}
+                    on:click={() => { chartType = ct.id; chartOptions = {}; chartTitleMeta = null; chartError = ''; }}
                   >{ct.label}</button>
                 {/each}
               </div>
@@ -526,7 +563,7 @@
               <div class="col-selectors">
                 {#if chartInputs.includes('category') && selectedMeta?.categorical_columns?.length}
                   <div class="field-group">
-                    <label class="field-label" for="chart-cat">Categoría</label>
+                    <label class="field-label" for="chart-cat">{$t('app.category')}</label>
                     <select id="chart-cat" class="select" bind:value={chartCatCol}>
                       {#each selectedMeta.categorical_columns as col}
                         <option value={col}>{col}</option>
@@ -539,7 +576,7 @@
                   {#if selectedMeta?.numeric_columns?.length}
                     <div class="field-group">
                       <label class="field-label" for="chart-num">
-                        {chartInputs.includes('y') ? 'Eje X' : 'Métrica'}
+                        {chartInputs.includes('y') ? $t('app.axisX') : $t('app.metric')}
                       </label>
                       <select id="chart-num" class="select" bind:value={chartNumCol}>
                         {#each selectedMeta.numeric_columns as col}
@@ -552,7 +589,7 @@
 
                 {#if chartInputs.includes('y') && selectedMeta?.numeric_columns?.length}
                   <div class="field-group">
-                    <label class="field-label" for="chart-num2">Eje Y</label>
+                    <label class="field-label" for="chart-num2">{$t('app.axisY')}</label>
                     <select id="chart-num2" class="select" bind:value={chartNumCol2}>
                       {#each selectedMeta.numeric_columns as col}
                         <option value={col}>{col}</option>
@@ -563,15 +600,15 @@
 
                 {#if chartInputs.includes('auto')}
                   <div class="field-group" style="align-self:flex-end;">
-                    <p class="field-label" style="margin-bottom:4px;">Auto-selección</p>
+                    <p class="field-label" style="margin-bottom:4px;">{$t('app.autoSelect')}</p>
                     <span style="font-size:11px;color:#64748b;line-height:1.4;">
-                      Usa todas las columnas numéricas disponibles.
+                      {$t('app.autoSelectDesc')}
                     </span>
                   </div>
                 {/if}
 
                 <button class="btn-generate" on:click={buildChart} disabled={chartLoading}>
-                  {chartLoading ? '...' : 'Generar'}
+                  {chartLoading ? '...' : $t('app.generate')}
                 </button>
               </div>
             </div>
@@ -582,11 +619,11 @@
 
             {#if chartOptions && Object.keys(chartOptions).length > 0}
               <div class="chart-container">
-                <Chart options={chartOptions} />
+                <Chart options={localizedChartOptions} />
               </div>
             {:else if !chartLoading}
               <div class="chart-placeholder">
-                Elige un tipo de gráfica y pulsa "Generar".
+                {$t('app.chartPlaceholder')}
               </div>
             {/if}
           {/if}
