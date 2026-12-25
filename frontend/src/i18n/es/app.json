@@ -55,5 +55,7 @@
   "app.generate": "Generar",
   "app.chartPlaceholder": "Elige un tipo de gráfica y pulsa \"Generar\".",
   "app.exportAs": "Convertir / Exportar como...",
-  "app.print": "Imprimir"
+  "app.print": "Imprimir",
+  "app.pullToRefresh": "Desliza para actualizar",
+  "app.releaseToRefresh": "Suelta para actualizar"
 }

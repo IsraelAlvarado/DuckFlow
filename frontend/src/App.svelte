@@ -13,6 +13,7 @@
   import ModelsPanel from './components/ModelsPanel.svelte';
   import DashboardPanel from './components/DashboardPanel.svelte';
   import SettingsMenu from './components/SettingsMenu.svelte';
+  import { pullRefresh } from './state/pullRefresh';
   import { t } from './state/i18n';
   import { settings } from './state/settings';
   import Chart from './components/Chart.svelte';
@@ -459,7 +460,7 @@
 
 <svelte:window on:afterprint={onAfterPrint} />
 
-<div class="app-layout">
+<div class="app-layout" use:pullRefresh={{ threshold: options?.ui?.pull_to_refresh?.threshold ?? 0, pull: $t('app.pullToRefresh'), release: $t('app.releaseToRefresh') }}>
 
   <div class="sidebar-wrapper" class:sidebar-open={sidebarOpen} class:sidebar-collapsed={$settings.sidebarCollapsed}>
     <DatasetManager
@@ -701,6 +702,12 @@
     box-sizing: border-box;
   }
   :global(*, *::before, *::after) { box-sizing: border-box; }
+  :global(.pull-indicator) {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 300;
+    padding: 8px; text-align: center; font-size: 13px; font-weight: 600;
+    background: #0f172a; color: white; opacity: 0; transform: translateY(-100%);
+    pointer-events: none;
+  }
   :global(#app) {
     width: 100%; height: 100vh; height: 100dvh;
     margin: 0; padding: 0;

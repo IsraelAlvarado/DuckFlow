@@ -220,6 +220,8 @@ ui:
   languages:
     - {id: es, label: Español}
     - {id: en, label: English}
+  pull_to_refresh:
+    threshold: 90
   manual:
     path: /docs/manual.{lang}.md
     fallback_language: es
