@@ -15,8 +15,11 @@ from urllib.parse import urlsplit
 import pandas as pd
 import pymysql
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
+from core import ai
+from core.config import OPTIONS
 from core.store import register
 
 CONNECTIONS = {
@@ -52,6 +55,13 @@ router = APIRouter(prefix="/sql", dependencies=[Depends(_check_key)])
 
 class Query(BaseModel):
     query: str = Field(min_length=1)
+
+
+class Assist(BaseModel):
+    question: str = Field(min_length=1)
+    query: str = ""
+    error: str = ""
+    model: Optional[str] = None
 
 
 class Import(Query):
@@ -155,8 +165,7 @@ def connections():
     }
 
 
-@router.get("/{conn_id}/tables")
-def tables(conn_id: str):
+def _schema(conn_id: str) -> List[dict]:
     with _connect(conn_id) as connection, connection.cursor() as cursor:
         cursor.execute(
             """
@@ -169,7 +178,12 @@ def tables(conn_id: str):
         result: dict = {}
         for table, column, column_type in cursor.fetchall():
             result.setdefault(table, []).append({"name": column, "type": column_type})
-    return {"tables": [{"name": name, "columns": columns} for name, columns in result.items()]}
+    return [{"name": name, "columns": columns} for name, columns in result.items()]
+
+
+@router.get("/{conn_id}/tables")
+def tables(conn_id: str):
+    return {"tables": _schema(conn_id)}
 
 
 @router.post("/{conn_id}/query")
@@ -183,6 +197,33 @@ def query(conn_id: str, body: Query):
         "truncated": truncated,
         "affected": affected,
     }
+
+
+def _assist_context(conn_id: str, body: Assist) -> str:
+    config = OPTIONS["ai"]["sql"]
+    lines = [f"Motor: {CONNECTIONS[conn_id]['label']}", "Tablas:"]
+    for table in _schema(conn_id)[: config["max_tables"]]:
+        columns = ", ".join(f"{c['name']} {c['type']}" for c in table["columns"][: config["max_columns"]])
+        lines.append(f"- {table['name']}({columns})")
+    if body.query.strip():
+        lines.append(f"Consulta actual:\n{body.query.strip()[: config['max_query_chars']]}")
+    if body.error.strip():
+        lines.append(f"Error al ejecutarla: {body.error.strip()[: config['max_error_chars']]}")
+    lines.append(f"Petición: {body.question.strip()[: OPTIONS['ai']['max_question_chars']]}")
+    return "\n".join(lines)
+
+
+@router.post("/{conn_id}/assist")
+async def assist(conn_id: str, body: Assist):
+    context = await run_in_threadpool(_assist_context, conn_id, body)
+    try:
+        raw = await run_in_threadpool(ai.ask_json, OPTIONS["ai"]["sql"]["system_prompt"], context, body.model)
+    except ai.AIError as exc:
+        raise HTTPException(exc.code if exc.code == 400 else 502, str(exc))
+    query_text = str(raw.get("query", "")).strip()
+    if query_text.startswith("```"):
+        query_text = query_text.strip("`").removeprefix("sql").strip()
+    return {"answer": str(raw.get("answer", ""))[:1000], "query": query_text}
 
 
 @router.post("/{conn_id}/import")

@@ -15,5 +15,10 @@
   "sql.datasetName": "Nombre del dataset",
   "sql.createDataset": "Crear dataset",
   "sql.rows": "{count} filas",
-  "sql.truncated": "(resultado recortado)"
+  "sql.truncated": "(resultado recortado)",
+  "sql.askPlaceholder": "Pide una consulta en lenguaje natural o describe qué corregir",
+  "sql.suggest": "Sugerir con IA",
+  "sql.assisting": "Pensando...",
+  "sql.fix": "Corregir error con IA",
+  "sql.fixDefault": "Corrige la consulta"
 }

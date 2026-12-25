@@ -28,3 +28,5 @@
   .sql-layout { grid-template-columns: minmax(0, 1fr); }
   .sql-tables { max-height: 30vh; }
 }
+.sql-assist { display: flex; flex-direction: column; gap: 8px; }
+.sql-answer { margin: 0; padding: 8px 10px; border-radius: 6px; background: #eff6ff; color: #1e3a8a; font-size: 13px; }

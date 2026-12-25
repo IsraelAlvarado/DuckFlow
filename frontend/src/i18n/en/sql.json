@@ -15,5 +15,10 @@
   "sql.datasetName": "Dataset name",
   "sql.createDataset": "Create dataset",
   "sql.rows": "{count} rows",
-  "sql.truncated": "(result truncated)"
+  "sql.truncated": "(result truncated)",
+  "sql.askPlaceholder": "Ask for a query in plain language or describe what to fix",
+  "sql.suggest": "Suggest with AI",
+  "sql.assisting": "Thinking...",
+  "sql.fix": "Fix error with AI",
+  "sql.fixDefault": "Fix the query"
 }

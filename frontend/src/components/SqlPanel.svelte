@@ -22,6 +22,10 @@
   let loading = false;
   let error = '';
   let message = '';
+  let question = '';
+  let answer = '';
+  let lastError = '';
+  let assisting = false;
 
   async function request(path: string, body?: object): Promise<any> {
     const res = await fetch(`${apiBase}/api/v1/sql/${path}`, {
@@ -53,13 +57,29 @@
   }
 
   const execute = () => run(async () => {
-    result = null;
-    result = await request(`${connectionId}/query`, { query });
+    result = null; lastError = '';
+    try { result = await request(`${connectionId}/query`, { query }); }
+    catch (e) { lastError = e instanceof Error ? e.message : String(e); throw e; }
     if (result && !result.columns.length) {
       message = $t('sql.executed', { affected: result.affected });
       tables = (await request(`${connectionId}/tables`)).tables;
     }
   });
+
+  async function assist(fix: boolean): Promise<void> {
+    assisting = true; error = ''; message = ''; answer = '';
+    try {
+      const data = await request(`${connectionId}/assist`, {
+        question: question.trim() || $t('sql.fixDefault'),
+        query,
+        error: fix ? lastError : '',
+        model: $settings.model || null,
+      });
+      answer = data.answer;
+      if (data.query) { query = data.query; lastError = ''; }
+    } catch (e) { error = e instanceof Error ? e.message : String(e); }
+    finally { assisting = false; }
+  }
 
   const importDataset = () => run(async () => {
     const info = await request(`${connectionId}/import`, { query, name: datasetName.trim() });
@@ -113,6 +133,21 @@
       </aside>
 
       <section class="sql-main">
+        <div class="sql-card sql-assist">
+          <div class="sql-row">
+            <input class="sql-input" placeholder={$t('sql.askPlaceholder')} aria-label={$t('sql.askPlaceholder')}
+              bind:value={question} on:keydown={(e) => e.key === 'Enter' && question.trim() && !assisting && assist(false)} />
+            <button class="sql-btn sql-btn-primary" on:click={() => assist(false)}
+              disabled={assisting || loading || !connectionId || !question.trim()}>
+              {assisting ? $t('sql.assisting') : $t('sql.suggest')}
+            </button>
+            {#if lastError}
+              <button class="sql-btn" on:click={() => assist(true)} disabled={assisting || loading}>{$t('sql.fix')}</button>
+            {/if}
+          </div>
+          {#if answer}<p class="sql-answer">{answer}</p>{/if}
+        </div>
+
         <div class="sql-card">
           <textarea class="sql-editor" rows="7" spellcheck="false" aria-label={$t('sql.queryLabel')}
             placeholder={$t('sql.queryPlaceholder')} bind:value={query}
