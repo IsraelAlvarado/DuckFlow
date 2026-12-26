@@ -48,7 +48,7 @@ from routers import (
 async def lifespan(app: FastAPI):
     load_all()
     admin = auth_core.bootstrap() if auth_core.enabled() else None
-    if admin is None and auth_core.enabled() and auth_core.count_users():
+    if admin is None and auth_core.enabled() and not auth_core.bootstrap_error and auth_core.count_users():
         admin = next(u['username'] for u in auth_core.list_users() if u['role'] == 'admin')
     if admin:
         assign_orphans(admin)

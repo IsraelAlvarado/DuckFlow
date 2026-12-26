@@ -57,7 +57,12 @@ class Active(BaseModel):
 @router.get("/status")
 async def status():
     enabled = auth.enabled()
-    return {"enabled": enabled, "configured": (not enabled) or auth.count_users() > 0, "error": auth.bootstrap_error, "roles": CONFIG["roles"]}
+    try:
+        configured = (not enabled) or auth.count_users() > 0
+        error = auth.bootstrap_error
+    except HTTPException as exc:
+        configured, error = False, str(exc.detail)
+    return {"enabled": enabled, "configured": configured, "error": error, "roles": CONFIG["roles"]}
 
 
 @router.post("/login")

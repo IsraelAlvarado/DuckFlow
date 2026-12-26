@@ -17,6 +17,8 @@ import threading
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
+from fastapi import HTTPException
+
 from core.config import OPTIONS
 
 CONFIG = OPTIONS["persistence"]
@@ -147,6 +149,16 @@ class Database:
 
         global _mysql_conn
         statement = _OR_IGNORE.sub("INSERT IGNORE", sql).replace("%", "%%").replace("?", "%s")
+        try:
+            return self._mysql_run(statement, args)
+        except (pymysql.err.MySQLError, RuntimeError) as exc:
+            print(f"[db] {type(exc).__name__}: {exc}")
+            raise HTTPException(503, CONFIG["messages"]["unavailable"]) from exc
+
+    def _mysql_run(self, statement: str, args: Sequence[Any]) -> tuple:
+        import pymysql
+
+        global _mysql_conn
         with _lock:
             for attempt in (1, 2):
                 try:

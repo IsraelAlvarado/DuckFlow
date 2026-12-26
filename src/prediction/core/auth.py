@@ -230,12 +230,18 @@ def admin_count() -> int:
 
 def bootstrap() -> Optional[str]:
     """Crea el administrador inicial desde variables de entorno si no hay usuarios."""
-    if not enabled() or count_users():
+    global bootstrap_error
+    if not enabled():
+        return None
+    try:
+        if count_users():
+            return None
+    except HTTPException as exc:
+        bootstrap_error = str(exc.detail)
         return None
     username, password = os.getenv("ADMIN_USERNAME", ""), os.getenv("ADMIN_PASSWORD", "")
     if not (username and password):
         return None
-    global bootstrap_error
     try:
         create_user(username, password, "admin", os.getenv("ADMIN_EMAIL"), email_required=False)
     except HTTPException as exc:
