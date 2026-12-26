@@ -22,6 +22,7 @@ from core.config import OPTIONS
 CONFIG = OPTIONS["persistence"]
 _MYSQL = CONFIG["mysql"]
 _OR_IGNORE = re.compile(r"\bINSERT\s+OR\s+IGNORE\b", re.IGNORECASE)
+_OR_REPLACE = re.compile(r"\bINSERT\s+OR\s+REPLACE\b", re.IGNORECASE)
 
 _lock = threading.RLock()
 _mysql_conn: Any = None
@@ -146,7 +147,7 @@ class Database:
         import pymysql
 
         global _mysql_conn
-        statement = _OR_IGNORE.sub("INSERT IGNORE", sql).replace("%", "%%").replace("?", "%s")
+        statement = _OR_REPLACE.sub("REPLACE", _OR_IGNORE.sub("INSERT IGNORE", sql)).replace("%", "%%").replace("?", "%s")
         with _lock:
             for attempt in (1, 2):
                 try:
@@ -166,6 +167,9 @@ class Database:
 
     def execute(self, sql: str, args: Sequence[Any] = ()) -> int:
         return self._run(sql, args)[2]
+
+    def rows(self, sql: str, args: Sequence[Any] = ()) -> List[tuple]:
+        return [tuple(row) for row in self._run(sql, args)[1]]
 
     def all(self, sql: str, args: Sequence[Any] = ()) -> List[Dict[str, Any]]:
         names, rows, _ = self._run(sql, args)

@@ -21,10 +21,11 @@ from typing import Dict, Optional
 import pandas as pd
 from fastapi import HTTPException
 
+from core import files
 from core.context import current_owner
+from core.database import Database
 
-DATA_DIR = Path(os.getenv("DATA_DIR", "data/datasets"))
-DATA_DIR.mkdir(parents=True, exist_ok=True)
+DATA_DIR = files.DATA_DIR
 
 DATABASE_URL = os.getenv("DATABASE_URL", "")
 
@@ -46,7 +47,7 @@ def _history_path(dataset_id: str) -> Path:
 def load_history(dataset_id: str) -> dict:
     assert_access(dataset_id)
     path = _history_path(dataset_id)
-    if path.exists():
+    if files.ensure(path):
         return {"clusterings": [], **_json.loads(path.read_text(encoding="utf-8"))}
     name = dataset_meta.get(dataset_id, {}).get("name", dataset_id)
     return {"source": name, "steps": [], "trainings": [], "clusterings": []}
@@ -55,21 +56,14 @@ def save_history(dataset_id: str, history: dict) -> None:
     _history_path(dataset_id).write_text(
         _json.dumps(history, ensure_ascii=False, default=str), encoding="utf-8"
     )
+    files.save(_history_path(dataset_id))
 
 def add_step(history: dict, step: dict) -> dict:
     return {**history, "steps": history["steps"] + [step], "trainings": [], "clusterings": []}
 
 
-_con_sqlite: Optional[sqlite3.Connection] = None
-
-def _get_con_sqlite() -> sqlite3.Connection:
-    global _con_sqlite
-    if _con_sqlite is not None:
-        return _con_sqlite
-    db_path = os.getenv("DB_PATH", "data/catalog.sqlite")
-    Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-    _con_sqlite = sqlite3.connect(db_path, check_same_thread=False, isolation_level=None)
-    _con_sqlite.execute("""
+def _sqlite_setup(con: sqlite3.Connection) -> None:
+    con.execute("""
         CREATE TABLE IF NOT EXISTS datasets (
             id                       TEXT PRIMARY KEY,
             name                     TEXT NOT NULL,
@@ -86,9 +80,11 @@ def _get_con_sqlite() -> sqlite3.Connection:
             created_at               TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
-    if "owner" not in [c[1] for c in _con_sqlite.execute("PRAGMA table_info(datasets)")]:
-        _con_sqlite.execute("ALTER TABLE datasets ADD COLUMN owner TEXT")
-    return _con_sqlite
+    if "owner" not in [c[1] for c in con.execute("PRAGMA table_info(datasets)")]:
+        con.execute("ALTER TABLE datasets ADD COLUMN owner TEXT")
+
+
+_catalog = Database(lambda: Path(os.getenv("DB_PATH", "data/catalog.sqlite")), _sqlite_setup)
 
 def _row_to_meta_sqlite(row) -> dict:
     (id_, name, ppath, rows, feats, cols, num_cols, cat_cols,
@@ -164,30 +160,20 @@ def _row_to_meta_pg(row) -> dict:
     }
 
 
-def _get_con():
-    if USE_SUPABASE:
-        return _get_con_pg()
-    return _get_con_sqlite()
-
 def _execute(sql: str, params: Optional[list] = None):
-    con = _get_con()
     if USE_SUPABASE:
-        with con.cursor() as cur:
+        with _get_con_pg().cursor() as cur:
             cur.execute(sql, params or [])
-            if sql.strip().upper().startswith("SELECT"):
-                return cur.fetchall()
-            return None
-    else:
-        return con.execute(sql, params or [])
+        return None
+    _catalog.execute(sql, params or [])
+    return None
 
 def _fetchall(sql: str, params: Optional[list] = None) -> list:
-    con = _get_con()
     if USE_SUPABASE:
-        with con.cursor() as cur:
+        with _get_con_pg().cursor() as cur:
             cur.execute(sql, params or [])
             return cur.fetchall()
-    else:
-        return con.execute(sql, params or []).fetchall()
+    return _catalog.rows(sql, params or [])
 
 
 def register(df: pd.DataFrame, name: str,
@@ -203,6 +189,7 @@ def register(df: pd.DataFrame, name: str,
 
     ppath = _parquet_path(did)
     df.to_parquet(ppath, index=False, engine="pyarrow")
+    files.save(ppath)
 
     info = {
         "id":                        did,
@@ -300,15 +287,13 @@ def require_dataset(dataset_id: str) -> pd.DataFrame:
     if dataset_id in datasets:
         return datasets[dataset_id]
 
-    rows = _fetchall(
-        "SELECT parquet_path FROM datasets WHERE id = %s" if USE_SUPABASE
-        else "SELECT parquet_path FROM datasets WHERE id = ?",
+    if not _fetchall(
+        "SELECT id FROM datasets WHERE id = %s" if USE_SUPABASE else "SELECT id FROM datasets WHERE id = ?",
         [dataset_id]
-    )
-    if not rows:
+    ):
         raise HTTPException(status_code=404, detail="Dataset no encontrado.")
-    ppath = Path(rows[0][0])
-    if not ppath.exists():
+    ppath = _parquet_path(dataset_id)
+    if not files.ensure(ppath):
         raise HTTPException(
             status_code=404,
             detail=f"Archivo Parquet no encontrado: {ppath.name}.")
@@ -328,6 +313,8 @@ def delete_dataset(dataset_id: str) -> None:
     if ppath.exists():
         ppath.unlink()
     _history_path(dataset_id).unlink(missing_ok=True)
+    files.remove(ppath)
+    files.remove(_history_path(dataset_id))
     datasets.pop(dataset_id, None)
     dataset_meta.pop(dataset_id, None)
 
@@ -361,5 +348,5 @@ def _all_meta() -> list:
 def load_all() -> None:
     for m in _all_meta():
         dataset_meta[m["id"]] = m
-    backend = "Supabase PostgreSQL" if USE_SUPABASE else "SQLite"
+    backend = "Supabase PostgreSQL" if USE_SUPABASE else ("TiDB" if _catalog.mysql else "SQLite")
     print(f"[store] Catalog loaded ({backend}): {len(dataset_meta)} dataset(s) found.")

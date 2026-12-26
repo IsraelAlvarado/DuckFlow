@@ -190,6 +190,31 @@ persistence:
     bad_database: "El nombre de la variable {env} solo admite letras, números y guion bajo (máximo 64)."
     cannot_create_database: "No se pudo crear la base {name}: {error}. Créala manualmente o usa un usuario con permiso CREATE."
 
+files:
+  backend: local
+  backend_env: FILE_STORAGE
+  async_upload: true
+  retries: 3
+  retry_seconds: 2
+  flush_seconds: 20
+  eager_max_mb: 5
+  drive:
+    folder_env: DRIVE_FOLDER_ID
+    folder_name: DuckFlow
+    service_account_env: GOOGLE_SERVICE_ACCOUNT_JSON
+    client_id_env: GOOGLE_CLIENT_ID
+    client_secret_env: GOOGLE_CLIENT_SECRET
+    refresh_token_env: GOOGLE_REFRESH_TOKEN
+    token_uri: https://oauth2.googleapis.com/token
+    scopes: {service_account: "https://www.googleapis.com/auth/drive", oauth: "https://www.googleapis.com/auth/drive.file"}
+    api_url: https://www.googleapis.com/drive/v3
+    upload_url: https://www.googleapis.com/upload/drive/v3
+    page_size: 1000
+    timeout: 120
+  messages:
+    not_configured: Define GOOGLE_SERVICE_ACCOUNT_JSON, o bien GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET y GOOGLE_REFRESH_TOKEN, para usar Google Drive.
+    bad_credentials: El valor de GOOGLE_SERVICE_ACCOUNT_JSON no es un JSON válido (se admite también en base64).
+
 auth:
   enabled: true
   user_cache_seconds: 10

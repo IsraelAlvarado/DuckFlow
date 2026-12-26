@@ -15,6 +15,7 @@ import pandas as pd
 from core.clustering import unique_name
 from core.config import OPTIONS
 from core.context import current_owner
+from core import files
 from core.store import DATA_DIR, dataset_meta, make_id
 
 PREDICT = OPTIONS["predict"]
@@ -82,6 +83,7 @@ def save_model(
         "schema": cached["schema"],
     }
     joblib.dump(bundle, _bundle_path(model_id))
+    files.save(_bundle_path(model_id))
     meta = {
         "id": model_id,
         "owner": current_owner.get(),
@@ -101,6 +103,7 @@ def save_model(
         "size_kb": round(_bundle_path(model_id).stat().st_size / 1024, 1),
     }
     _meta_path(model_id).write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+    files.save(_meta_path(model_id))
     return meta
 
 
@@ -115,11 +118,12 @@ def assign_orphan_models(owner: str) -> None:
         meta = json.loads(path.read_text(encoding="utf-8"))
         if not meta.get("owner"):
             path.write_text(json.dumps({**meta, "owner": owner}, ensure_ascii=False), encoding="utf-8")
+            files.save(path)
 
 
 def get_meta(model_id: str) -> Optional[Dict[str, Any]]:
     path = _meta_path(model_id)
-    if not path.exists():
+    if not files.ensure(path):
         return None
     meta = json.loads(path.read_text(encoding="utf-8"))
     return meta if meta.get("owner", "") == current_owner.get() else None
@@ -127,7 +131,7 @@ def get_meta(model_id: str) -> Optional[Dict[str, Any]]:
 
 def bundle_file(model_id: str):
     path = _bundle_path(model_id)
-    return path if path.exists() else None
+    return path if files.ensure(path) else None
 
 
 def delete_model(model_id: str) -> bool:
@@ -137,6 +141,7 @@ def delete_model(model_id: str) -> bool:
     for path in (_bundle_path(model_id), _meta_path(model_id)):
         if path.exists():
             path.unlink()
+            files.remove(path)
             found = True
     return found
 

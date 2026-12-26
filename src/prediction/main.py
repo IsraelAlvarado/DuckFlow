@@ -22,6 +22,7 @@ load_dotenv()
 from core import auth as auth_core
 from core.deps import current_user, require_role
 from core.model_store import assign_orphan_models
+from core import files as files_core
 from core.store import assign_orphans, load_all
 from routers import (
     clean,
@@ -46,6 +47,7 @@ from routers import (
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    files_core.restore()
     load_all()
     admin = auth_core.bootstrap() if auth_core.enabled() else None
     if admin is None and auth_core.enabled() and auth_core.count_users():
@@ -54,6 +56,7 @@ async def lifespan(app: FastAPI):
         assign_orphans(admin)
         assign_orphan_models(admin)
     yield
+    files_core.flush()
 
 
 app = FastAPI(

@@ -177,6 +177,9 @@ Estas variables se definen en el servicio del backend. Las claves y contraseñas
 | --- | --- |
 | APP_DB | Almacenamiento de usuarios y equipos: `sqlite` (por defecto, se pierde si el servidor no tiene volumen) o `tidb` (persistente). Con `tidb` se usan las variables DB_HOST, DB_PORT, DB_USERNAME, DB_PASSWORD y DB_DATABASE, y las tablas se crean solas. |
 | APP_DB_DATABASE | Opcional: nombre de una base exclusiva para la aplicación (letras, números y guion bajo). Si no existe se crea sola, siempre que el usuario tenga permiso CREATE; si no, créala a mano. Sin esta variable se usa DB_DATABASE. |
+| FILE_STORAGE | `local` (por defecto) o `drive`. Con `drive`, los datasets, historiales y modelos se respaldan en Google Drive y se restauran tras cada despliegue. Con `APP_DB=tidb` el catálogo de datasets también queda en TiDB. |
+| GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN | Acceso a Drive con una cuenta personal (OAuth con permiso `drive.file`). Los archivos quedan en una carpeta `DuckFlow` creada por la aplicación. |
+| GOOGLE_SERVICE_ACCOUNT_JSON, DRIVE_FOLDER_ID | Alternativa con cuenta de servicio (JSON, o JSON en base64). Requiere un Drive compartido o una carpeta compartida con la cuenta, cuyo ID va en DRIVE_FOLDER_ID. Una cuenta de servicio no tiene espacio propio en Drive personal. |
 | APP_DB_SSL | Opcional: `true` o `false` para forzar el uso de SSL en la conexión. |
 | ADMIN_USERNAME, ADMIN_PASSWORD, ADMIN_EMAIL | Crean el primer administrador cuando aún no hay usuarios. El correo es opcional. |
 | AUTH_SECRET | Clave larga y aleatoria con la que se firman las sesiones. |

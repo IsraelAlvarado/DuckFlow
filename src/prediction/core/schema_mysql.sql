@@ -83,3 +83,22 @@ CREATE TABLE IF NOT EXISTS comments (
     PRIMARY KEY (id),
     KEY comments_card (card_id, created_at)
 );
+
+CREATE TABLE IF NOT EXISTS datasets (
+    id VARCHAR(32) NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    parquet_path VARCHAR(500) NOT NULL,
+    total_rows BIGINT NULL,
+    total_features INT NULL,
+    columns_json MEDIUMTEXT NULL,
+    numeric_columns_json MEDIUMTEXT NULL,
+    categorical_columns_json MEDIUMTEXT NULL,
+    datetime_columns_json MEDIUMTEXT NULL,
+    missing_total BIGINT NULL,
+    duplicates BIGINT NULL,
+    memory_kb DOUBLE NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    owner VARCHAR(40) NULL,
+    PRIMARY KEY (id),
+    KEY datasets_owner (owner)
+);
