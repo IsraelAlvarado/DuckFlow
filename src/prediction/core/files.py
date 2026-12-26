@@ -13,6 +13,7 @@ import os
 import queue
 import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
@@ -35,6 +36,7 @@ _worker: Optional[threading.Thread] = None
 _session: Any = None
 _root: Optional[str] = None
 _index: Optional[Dict[str, Dict[str, Any]]] = None
+_state: Dict[str, str] = {"error": "", "synced_at": ""}
 
 
 def enabled() -> bool:
@@ -136,6 +138,7 @@ def _upload(path: Path) -> None:
         with path.open("rb") as handle:
             done = _http("PUT", start.headers["Location"], data=handle, headers={"Content-Length": str(size)}).json()
         _files()[name] = {"id": done["id"], "size": size}
+    _state.update(error="", synced_at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
 
 
 def _delete(path: Path) -> None:
@@ -165,6 +168,7 @@ def _work() -> None:
                 break
             except Exception as exc:
                 print(f"[files] {action} {path.name} intento {attempt}: {exc}")
+                _state["error"] = str(exc)
                 time.sleep(CONFIG["retry_seconds"] * attempt)
         _jobs.task_done()
 
@@ -232,3 +236,23 @@ def flush() -> None:
     deadline = time.monotonic() + CONFIG["flush_seconds"]
     while _jobs.unfinished_tasks and time.monotonic() < deadline:
         time.sleep(0.2)
+
+
+def status() -> Dict[str, Any]:
+    """Estado de la sincronización; con Drive activo consulta la carpeta en vivo."""
+    global _index
+    info: Dict[str, Any] = {
+        "enabled": enabled(), "connected": False, "folder_url": "", "file_count": 0,
+        "pending": _jobs.unfinished_tasks, "error": _state["error"], "synced_at": _state["synced_at"],
+    }
+    if not info["enabled"]:
+        return info
+    try:
+        with _lock:
+            _index = None
+            info["file_count"] = len(_files())
+            info["folder_url"] = DRIVE["folder_url"].format(id=_root_id())
+        info["connected"] = True
+    except Exception as exc:
+        info["error"] = str(exc)
+    return info

@@ -2,7 +2,7 @@
   import './styles/InfoDialog.css';
   import './styles/AccountDialog.css';
   import { createEventDispatcher, onMount } from 'svelte';
-  import { authUrl, logout, session } from '../state/auth';
+  import { API, authUrl, logout, session } from '../state/auth';
   import { settings } from '../state/settings';
   import { t } from '../state/i18n';
 
@@ -23,6 +23,8 @@
   let message = '';
   let error = '';
   let busy = false;
+  let storage: { database: string; files: { enabled: boolean; connected: boolean; folder_url: string; file_count: number; pending: number; error: string; synced_at: string } } | null = null;
+  let checking = false;
 
   $: isAdmin = $session?.user.role === 'admin';
 
@@ -42,6 +44,17 @@
     try { await task(); message = ok; }
     catch (e) { error = e instanceof Error ? e.message : String(e); }
     finally { busy = false; }
+  }
+
+  async function checkStorage(): Promise<void> {
+    checking = true;
+    try {
+      const res = await fetch(`${API}/api/v1/storage/status`);
+      if (!res.ok) throw new Error(String(res.status));
+      storage = await res.json();
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    } finally { checking = false; }
   }
 
   const loadUsers = async () => { users = (await call('users')).users; };
@@ -89,7 +102,7 @@
     me = await call('me');
     if (!email) email = me.email;
     newRole = roles[roles.length - 1];
-    if (isAdmin) run(loadUsers);
+    if (isAdmin) { run(loadUsers); checkStorage(); }
   });
 </script>
 
@@ -145,6 +158,30 @@
                 {/each}
               </tbody>
             </table>
+          </div>
+        </section>
+
+        <section class="acc-card">
+          <h3>{$t('account.storage')}</h3>
+          {#if storage}
+            <dl class="acc-status">
+              <dt>{$t('account.storageDatabase')}</dt><dd>{storage.database === 'sqlite' ? 'SQLite' : 'TiDB'}</dd>
+              <dt>{$t('account.storageFiles')}</dt><dd>{storage.files.enabled ? 'Google Drive' : $t('account.storageLocal')}</dd>
+              {#if storage.files.enabled}
+                <dt>{$t('account.storageState')}</dt>
+                <dd class={storage.files.connected ? 'acc-good' : 'acc-bad'}>{storage.files.connected ? $t('account.storageConnected') : $t('account.storageFailed')}</dd>
+                <dt>{$t('account.storageCount')}</dt><dd>{storage.files.file_count}</dd>
+                <dt>{$t('account.storagePending')}</dt><dd>{storage.files.pending}</dd>
+                {#if storage.files.synced_at}<dt>{$t('account.storageSynced')}</dt><dd>{storage.files.synced_at}</dd>{/if}
+              {/if}
+            </dl>
+            {#if storage.files.error}<div class="acc-alert acc-error" role="alert">{storage.files.error}</div>{/if}
+          {/if}
+          <div class="acc-actions">
+            <button class="acc-btn" on:click={checkStorage} disabled={checking}>{$t('account.storageCheck')}</button>
+            {#if storage?.files.folder_url}
+              <a class="acc-btn acc-link" href={storage.files.folder_url} target="_blank" rel="noopener noreferrer">{$t('account.storageOpen')}</a>
+            {/if}
           </div>
         </section>
 

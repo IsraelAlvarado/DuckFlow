@@ -17,3 +17,10 @@
 .acc-ok { background: #f0fdf4; color: #15803d; }
 .acc-card input[type='email'] { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 16px; min-width: 0; background: white; }
 .acc-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #334155; }
+
+.acc-status { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; font-size: 13px; }
+.acc-status dt { color: #64748b; }
+.acc-status dd { margin: 0; color: #0f172a; overflow-wrap: anywhere; }
+.acc-good { color: #15803d !important; font-weight: 600; }
+.acc-bad { color: #b91c1c !important; font-weight: 600; }
+.acc-link { text-decoration: none; display: inline-flex; align-items: center; }

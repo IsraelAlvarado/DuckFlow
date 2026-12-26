@@ -16,7 +16,7 @@ Este manual explica cada pestaña de la aplicación en el orden en que normalmen
 
 **Inicio de sesión.** Al abrir DuckFlow se pide usuario y contraseña. La sesión dura 12 horas y tras 5 intentos fallidos se bloquea el acceso unos minutos. Cada persona ve únicamente sus propios datasets y modelos. Las cuentas las crea el administrador y cada una requiere un correo electrónico válido y único.
 
-En el engranaje, **Cuenta y usuarios** permite cambiar la contraseña, cambiar el correo, activar o desactivar los avisos por correo, enviarte un correo de prueba (si el servidor tiene correo configurado) y cerrar sesión. Los administradores también crean, desactivan, eliminan y restablecen la contraseña de otras cuentas. Las pestañas SQL y Código solo están disponibles para administradores.
+En el engranaje, **Cuenta y usuarios** permite cambiar la contraseña, cambiar el correo, activar o desactivar los avisos por correo, enviarte un correo de prueba (si el servidor tiene correo configurado) y cerrar sesión. Los administradores también crean, desactivan, eliminan y restablecen la contraseña de otras cuentas. Las pestañas SQL y Código solo están disponibles para administradores. Los administradores ven además la sección **Almacenamiento**, que indica qué base de datos y qué almacén de archivos usa el servidor y, si hay Google Drive activo, si la conexión funciona, cuántos archivos hay y cuántos faltan por subir. **Verificar conexión** consulta Drive en ese momento y **Abrir carpeta en Drive** abre la carpeta donde se guardan los archivos.
 
 **Sala de módulos.** Después de iniciar sesión se abre la sala, con una tarjeta por módulo. El botón **Inicio** de cada módulo vuelve a la sala, y al recargar la página sigues en el módulo donde estabas.
 

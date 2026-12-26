@@ -209,6 +209,7 @@ files:
     scopes: {service_account: "https://www.googleapis.com/auth/drive", oauth: "https://www.googleapis.com/auth/drive.file"}
     api_url: https://www.googleapis.com/drive/v3
     upload_url: https://www.googleapis.com/upload/drive/v3
+    folder_url: "https://drive.google.com/drive/folders/{id}"
     page_size: 1000
     timeout: 120
   messages:
@@ -220,7 +221,7 @@ auth:
   user_cache_seconds: 10
   roles: [admin, analyst]
   default_role: analyst
-  admin_routes: [sql, code]
+  admin_routes: [sql, code, storage]
   token_ttl_hours: 12
   min_password_length: 8
   email_pattern: "[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}"
