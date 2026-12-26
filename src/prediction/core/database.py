@@ -40,11 +40,18 @@ def _setting(key: str, default: str = "") -> str:
     return os.getenv(f"{_MYSQL['env_prefix']}_{key}", default)
 
 
-def _mysql_connect() -> Any:
+def _target_database() -> Optional[str]:
+    name = os.getenv(_MYSQL["database_env"], "").strip()
+    if not name:
+        return _setting("DATABASE") or None
+    if not re.fullmatch(_MYSQL["database_pattern"], name):
+        raise RuntimeError(CONFIG["messages"]["bad_database"].format(env=_MYSQL["database_env"]))
+    return name
+
+
+def _open(database: Optional[str]) -> Any:
     import pymysql
 
-    if not _setting("HOST"):
-        raise RuntimeError(CONFIG["messages"]["not_configured"])
     use_ssl = os.getenv(_MYSQL["ssl_env"], str(_MYSQL["ssl"])).lower() == "true"
     timeout = int(_MYSQL["timeout"])
     return pymysql.connect(
@@ -52,7 +59,7 @@ def _mysql_connect() -> Any:
         port=int(_setting("PORT", str(_MYSQL["port"]))),
         user=_setting("USERNAME"),
         password=_setting("PASSWORD"),
-        database=os.getenv(_MYSQL["database_env"]) or _setting("DATABASE") or None,
+        database=database,
         ssl=ssl.create_default_context() if use_ssl else None,
         connect_timeout=timeout,
         read_timeout=timeout,
@@ -60,6 +67,28 @@ def _mysql_connect() -> Any:
         charset=_MYSQL["charset"],
         autocommit=True,
     )
+
+
+def _mysql_connect() -> Any:
+    import pymysql
+
+    if not _setting("HOST"):
+        raise RuntimeError(CONFIG["messages"]["not_configured"])
+    database = _target_database()
+    try:
+        return _open(database)
+    except pymysql.err.OperationalError as exc:
+        if not (database and exc.args[0] == _MYSQL["unknown_database_code"] and _MYSQL["create_database"]):
+            raise
+    admin = _open(None)
+    try:
+        with admin.cursor() as cur:
+            cur.execute(f"CREATE DATABASE IF NOT EXISTS `{database}` CHARACTER SET {_MYSQL['charset']}")
+    except pymysql.err.MySQLError as exc:
+        raise RuntimeError(CONFIG["messages"]["cannot_create_database"].format(name=database, error=exc.args[-1])) from exc
+    finally:
+        admin.close()
+    return _open(database)
 
 
 def _create_schema(con: Any) -> None:

@@ -176,7 +176,8 @@ Estas variables se definen en el servicio del backend. Las claves y contraseñas
 | Variable | Para qué sirve |
 | --- | --- |
 | APP_DB | Almacenamiento de usuarios y equipos: `sqlite` (por defecto, se pierde si el servidor no tiene volumen) o `tidb` (persistente). Con `tidb` se usan las variables DB_HOST, DB_PORT, DB_USERNAME, DB_PASSWORD y DB_DATABASE, y las tablas se crean solas. |
-| APP_DB_DATABASE, APP_DB_SSL | Opcionales: base de datos exclusiva para la aplicación y uso de SSL. |
+| APP_DB_DATABASE | Opcional: nombre de una base exclusiva para la aplicación (letras, números y guion bajo). Si no existe se crea sola, siempre que el usuario tenga permiso CREATE; si no, créala a mano. Sin esta variable se usa DB_DATABASE. |
+| APP_DB_SSL | Opcional: `true` o `false` para forzar el uso de SSL en la conexión. |
 | ADMIN_USERNAME, ADMIN_PASSWORD, ADMIN_EMAIL | Crean el primer administrador cuando aún no hay usuarios. El correo es opcional. |
 | AUTH_SECRET | Clave larga y aleatoria con la que se firman las sesiones. |
 | AUTH_ENABLED | `false` desactiva el inicio de sesión; sin él no funciona Equipos. |

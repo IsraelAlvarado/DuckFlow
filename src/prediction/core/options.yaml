@@ -182,8 +182,13 @@ persistence:
     timeout: 30
     charset: utf8mb4
     schema_file: schema_mysql.sql
+    create_database: true
+    unknown_database_code: 1049
+    database_pattern: "[A-Za-z0-9_]{1,64}"
   messages:
     not_configured: Define DB_HOST, DB_USERNAME, DB_PASSWORD y DB_DATABASE para usar TiDB como almacenamiento.
+    bad_database: "El nombre de la variable {env} solo admite letras, números y guion bajo (máximo 64)."
+    cannot_create_database: "No se pudo crear la base {name}: {error}. Créala manualmente o usa un usuario con permiso CREATE."
 
 auth:
   enabled: true
