@@ -14,6 +14,9 @@
   let users: Account[] = [];
   let current = '';
   let next = '';
+  let me = { email: '', notify: true, mail_enabled: false };
+  let email = '';
+  let newEmail = '';
   let newUser = '';
   let newPassword = '';
   let newRole = '';
@@ -49,9 +52,18 @@
     current = ''; next = '';
   }, $t('account.saved'));
 
+  const saveEmail = () => run(async () => {
+    me.email = (await call('email', 'POST', { email })).email;
+    email = me.email;
+  }, $t('account.emailSaved'));
+
+  const saveNotify = () => run(async () => { await call('notifications', 'POST', { notify: me.notify }); }, $t('account.notifySaved'));
+
+  const testMail = () => run(async () => { await call('mail/test', 'POST'); }, $t('account.testSent', { email: me.email }));
+
   const createUser = () => run(async () => {
-    await call('users', 'POST', { username: newUser, password: newPassword, role: newRole });
-    newUser = ''; newPassword = '';
+    await call('users', 'POST', { username: newUser, password: newPassword, role: newRole, email: newEmail });
+    newUser = ''; newPassword = ''; newEmail = '';
     await loadUsers();
   }, $t('account.created'));
 
@@ -74,6 +86,8 @@
   onMount(async () => {
     const status = await (await fetch(authUrl('status'))).json();
     roles = status.roles;
+    me = await call('me');
+    if (!email) email = me.email;
     newRole = roles[roles.length - 1];
     if (isAdmin) run(loadUsers);
   });
@@ -90,6 +104,19 @@
     <div class="info-body acc-body">
       <p class="acc-meta">{$t('account.signedInAs', { user: $session?.user.username ?? '', role: $t(`account.role.${$session?.user.role}`) })}</p>
 
+      <form class="acc-card" on:submit|preventDefault={saveEmail}>
+        <h3>{$t('account.email')}</h3>
+        <input type="email" autocomplete="email" placeholder={$t('account.email')} aria-label={$t('account.email')} bind:value={email} required />
+        <button class="acc-btn acc-primary" disabled={busy || !email || email === me.email}>{$t('account.saveEmail')}</button>
+        <label class="acc-check">
+          <input type="checkbox" bind:checked={me.notify} on:change={saveNotify} disabled={busy || !me.email} />
+          <span>{$t('account.notify')}</span>
+        </label>
+        {#if me.mail_enabled && me.email}
+          <button type="button" class="acc-btn" on:click={testMail} disabled={busy}>{$t('account.testMail')}</button>
+        {/if}
+      </form>
+
       <form class="acc-card" on:submit|preventDefault={changePassword}>
         <h3>{$t('account.changePassword')}</h3>
         <input type="password" autocomplete="current-password" placeholder={$t('account.current')} aria-label={$t('account.current')} bind:value={current} required />
@@ -102,11 +129,12 @@
           <h3>{$t('account.users')}</h3>
           <div class="acc-scroll">
             <table>
-              <thead><tr><th>{$t('auth.username')}</th><th>{$t('account.role')}</th><th>{$t('account.active')}</th><th></th></tr></thead>
+              <thead><tr><th>{$t('auth.username')}</th><th>{$t('account.email')}</th><th>{$t('account.role')}</th><th>{$t('account.active')}</th><th></th></tr></thead>
               <tbody>
                 {#each users as u}
                   <tr>
                     <td>{u.username}</td>
+                    <td>{u.email || '-'}</td>
                     <td>{$t(`account.role.${u.role}`)}</td>
                     <td><input type="checkbox" checked={u.active} disabled={busy || u.username === $session?.user.username} on:change={() => toggle(u)} aria-label={$t('account.active')} /></td>
                     <td class="acc-actions">
@@ -123,11 +151,12 @@
         <form class="acc-card" on:submit|preventDefault={createUser}>
           <h3>{$t('account.newUser')}</h3>
           <input type="text" autocomplete="off" autocapitalize="none" placeholder={$t('auth.username')} aria-label={$t('auth.username')} bind:value={newUser} required />
+          <input type="email" autocomplete="off" placeholder={$t('account.email')} aria-label={$t('account.email')} bind:value={newEmail} required />
           <input type="password" autocomplete="new-password" placeholder={$t('auth.password')} aria-label={$t('auth.password')} bind:value={newPassword} required />
           <select aria-label={$t('account.role')} bind:value={newRole}>
             {#each roles as role}<option value={role}>{$t(`account.role.${role}`)}</option>{/each}
           </select>
-          <button class="acc-btn acc-primary" disabled={busy || !newUser || !newPassword}>{$t('account.create')}</button>
+          <button class="acc-btn acc-primary" disabled={busy || !newUser || !newPassword || !newEmail}>{$t('account.create')}</button>
         </form>
       {/if}
 

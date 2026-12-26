@@ -27,6 +27,7 @@ from core.config import OPTIONS
 
 CONFIG = OPTIONS["auth"]
 _USERNAME = re.compile(CONFIG["username_pattern"])
+_EMAIL = re.compile(CONFIG["email_pattern"])
 _lock = threading.Lock()
 _con: Optional[sqlite3.Connection] = None
 bootstrap_error = ""
@@ -57,6 +58,12 @@ def _db() -> sqlite3.Connection:
             )
             """
         )
+        columns = [c[1] for c in _con.execute("PRAGMA table_info(users)")]
+        if "email" not in columns:
+            _con.execute("ALTER TABLE users ADD COLUMN email TEXT")
+        if "notify" not in columns:
+            _con.execute("ALTER TABLE users ADD COLUMN notify INTEGER NOT NULL DEFAULT 1")
+        _con.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (email) WHERE email IS NOT NULL")
         global _secret_dir
         _secret_dir = path.parent
     return _con
@@ -111,8 +118,8 @@ def _validate(username: str, password: Optional[str] = None, role: Optional[str]
 
 
 def _row(username: str) -> Optional[Dict[str, Any]]:
-    row = _db().execute("SELECT username, password_hash, role, active, pv FROM users WHERE username = ?", [username]).fetchone()
-    return None if row is None else dict(zip(("username", "password_hash", "role", "active", "pv"), row))
+    row = _db().execute("SELECT username, password_hash, role, active, pv, email, notify FROM users WHERE username = ?", [username]).fetchone()
+    return None if row is None else dict(zip(("username", "password_hash", "role", "active", "pv", "email", "notify"), row))
 
 
 def count_users() -> int:
@@ -120,18 +127,50 @@ def count_users() -> int:
 
 
 def list_users() -> List[Dict[str, Any]]:
-    rows = _db().execute("SELECT username, role, active, created_at FROM users ORDER BY created_at, username").fetchall()
-    return [{"username": u, "role": r, "active": bool(a), "created_at": str(c)} for u, r, a, c in rows]
+    rows = _db().execute("SELECT username, role, active, created_at, email, notify FROM users ORDER BY created_at, username").fetchall()
+    return [{"username": u, "role": r, "active": bool(a), "created_at": str(c), "email": e or "", "notify": bool(n)} for u, r, a, c, e, n in rows]
 
 
-def create_user(username: str, password: str, role: str) -> Dict[str, Any]:
+def normalize_email(email: Optional[str], required: bool = True) -> Optional[str]:
+    value = (email or "").strip().lower()
+    if not value:
+        if required:
+            raise HTTPException(400, CONFIG["messages"]["email_required"])
+        return None
+    if len(value) > CONFIG["email_max_length"] or not _EMAIL.fullmatch(value):
+        raise HTTPException(400, CONFIG["messages"]["bad_email"])
+    return value
+
+
+def _email_taken(email: str, username: str) -> bool:
+    row = _db().execute("SELECT username FROM users WHERE email = ? AND username <> ?", [email, username]).fetchone()
+    return row is not None
+
+
+def create_user(username: str, password: str, role: str, email: Optional[str] = None, email_required: bool = True) -> Dict[str, Any]:
     username = _normalize(username)
     _validate(username, password, role)
+    email = normalize_email(email, email_required)
     with _lock:
         if _row(username):
             raise HTTPException(409, CONFIG["messages"]["exists"])
-        _db().execute("INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)", [username, hash_password(password), role])
+        if email and _email_taken(email, username):
+            raise HTTPException(409, CONFIG["messages"]["email_exists"])
+        _db().execute("INSERT INTO users (username, password_hash, role, email) VALUES (?, ?, ?, ?)", [username, hash_password(password), role, email])
     return {"username": username, "role": role}
+
+
+def set_email(username: str, email: str) -> str:
+    email = normalize_email(email)
+    with _lock:
+        if _email_taken(email, username):
+            raise HTTPException(409, CONFIG["messages"]["email_exists"])
+        _db().execute("UPDATE users SET email = ? WHERE username = ?", [email, username])
+    return email
+
+
+def set_notify(username: str, notify: bool) -> None:
+    _db().execute("UPDATE users SET notify = ? WHERE username = ?", [int(notify), username])
 
 
 def set_password(username: str, password: str) -> None:
@@ -160,7 +199,7 @@ def bootstrap() -> Optional[str]:
         return None
     global bootstrap_error
     try:
-        create_user(username, password, "admin")
+        create_user(username, password, "admin", os.getenv("ADMIN_EMAIL"), email_required=False)
     except HTTPException as exc:
         bootstrap_error = f"ADMIN_USERNAME/ADMIN_PASSWORD: {exc.detail}"
         print(f"[auth] No se creó el administrador inicial. {bootstrap_error}")
@@ -219,7 +258,7 @@ def user_from_token(token: str) -> Optional[Dict[str, Any]]:
     user = _row(data.get("sub", ""))
     if not user or not user["active"] or user["pv"] != data.get("pv"):
         return None
-    return {"username": user["username"], "role": user["role"]}
+    return {"username": user["username"], "role": user["role"], "email": user["email"] or "", "notify": bool(user["notify"])}
 
 
 def client_ip(request: Request) -> str:

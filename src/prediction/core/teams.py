@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException
 
+from core import mailer
 from core.config import OPTIONS
 
 CONFIG = OPTIONS["teams"]
@@ -316,6 +317,7 @@ def card_detail(card_id: str, user: Dict[str, Any]) -> Dict[str, Any]:
 def update_card(card_id: str, user: Dict[str, Any], fields: Dict[str, Any]) -> None:
     team_id = authorize("cards", card_id, user)
     updates: Dict[str, Any] = {}
+    notify_assignee = ""
     if "title" in fields:
         updates["title"] = _text(fields["title"], "title", True)
     if "description" in fields:
@@ -325,6 +327,8 @@ def update_card(card_id: str, user: Dict[str, Any], fields: Dict[str, Any]) -> N
         if assignee and not _one("SELECT 1 AS x FROM members WHERE team_id = ? AND username = ?", [team_id, assignee]):
             raise HTTPException(400, MSG["assignee_not_member"])
         updates["assignee"] = assignee
+        previous = _one("SELECT assignee FROM cards WHERE id = ?", [card_id])["assignee"]
+        notify_assignee = assignee if assignee and assignee != previous else ""
     if "due_date" in fields:
         due = str(fields["due_date"] or "").strip()
         if due:
@@ -341,6 +345,12 @@ def update_card(card_id: str, user: Dict[str, Any], fields: Dict[str, Any]) -> N
         return
     assignments = ", ".join(f"{k} = ?" for k in updates)
     db().execute(f"UPDATE cards SET {assignments}, updated_at = CURRENT_TIMESTAMP WHERE id = ?", [*updates.values(), card_id])
+    if notify_assignee:
+        info = _one(
+            "SELECT c.title, c.due_date, b.name AS board, t.name AS team FROM cards c JOIN boards b ON b.id = c.board_id JOIN teams t ON t.id = b.team_id WHERE c.id = ?",
+            [card_id],
+        )
+        mailer.notify_card_assigned(notify_assignee, user["username"], info["title"], info["board"], info["team"], info["due_date"])
 
 
 def delete_card(card_id: str, user: Dict[str, Any]) -> None:

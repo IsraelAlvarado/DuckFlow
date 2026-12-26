@@ -141,6 +141,31 @@ remote:
   user_agent: DuckFlow/1.0
   json_path_hint: data.items
 
+mail:
+  min_interval_seconds: 60
+  timeout_seconds: 15
+  subject_max_length: 150
+  default_port: 587
+  default_security: starttls
+  templates:
+    card_assigned:
+      subject: "[DuckFlow] Te asignaron la tarjeta: {card}"
+      body: |
+        Hola {user},
+
+        {actor} te asignó la tarjeta "{card}" en el tablero "{board}" del equipo "{team}".
+        {due}
+        {link}
+        Puedes desactivar estos avisos en Cuenta y usuarios, dentro de DuckFlow.
+    test:
+      subject: "[DuckFlow] Correo de prueba"
+      body: |
+        Hola {user},
+
+        La configuración de correo de DuckFlow funciona.
+    due_line: "Fecha límite: {date}"
+    link_line: "Abrir DuckFlow: {url}"
+
 auth:
   enabled: true
   roles: [admin, analyst]
@@ -148,6 +173,8 @@ auth:
   admin_routes: [sql, code]
   token_ttl_hours: 12
   min_password_length: 8
+  email_pattern: "[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}"
+  email_max_length: 254
   username_pattern: "[a-z0-9._-]{3,40}"
   login_max_attempts: 5
   login_window_seconds: 300
@@ -165,6 +192,11 @@ auth:
     exists: Ese usuario ya existe.
     not_found: Usuario no encontrado.
     last_admin: No puedes desactivar ni eliminar tu propia cuenta ni al último administrador.
+    email_required: El correo electrónico es obligatorio.
+    bad_email: El correo electrónico no es válido.
+    email_exists: Ese correo ya está registrado en otra cuenta.
+    mail_disabled: El servidor no tiene configurado el correo (SMTP_HOST).
+    mail_failed: No se pudo enviar el correo.
     wrong_current: La contraseña actual es incorrecta.
 
 teams:

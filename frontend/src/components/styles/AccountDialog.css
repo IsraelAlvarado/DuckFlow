@@ -15,3 +15,5 @@
 .acc-alert { padding: 10px 12px; border-radius: 8px; font-size: 13px; overflow-wrap: anywhere; }
 .acc-error { background: #fef2f2; color: #b91c1c; }
 .acc-ok { background: #f0fdf4; color: #15803d; }
+.acc-card input[type='email'] { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 16px; min-width: 0; background: white; }
+.acc-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #334155; }

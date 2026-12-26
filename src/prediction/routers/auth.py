@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from core import auth
+from core import auth, mailer
 from core.auth import CONFIG
 from core.deps import current_user, require_role
 
@@ -33,7 +33,16 @@ class Login(BaseModel):
 
 
 class NewUser(Login):
+    email: str
     role: str = CONFIG["default_role"]
+
+
+class Email(BaseModel):
+    email: str
+
+
+class Notify(BaseModel):
+    notify: bool
 
 
 class Password(BaseModel):
@@ -62,7 +71,28 @@ async def login(body: Login, request: Request):
 
 @router.get("/me")
 async def me(user: Dict[str, Any] = Depends(current_user)):
-    return user
+    return {**user, "mail_enabled": mailer.enabled()}
+
+
+@router.post("/email")
+async def change_email(body: Email, user: Dict[str, Any] = Depends(current_user)):
+    if not auth.enabled():
+        raise HTTPException(400, CONFIG["messages"]["disabled"])
+    return {"email": await run_in_threadpool(auth.set_email, user["username"], body.email)}
+
+
+@router.post("/notifications")
+async def change_notifications(body: Notify, user: Dict[str, Any] = Depends(current_user)):
+    if not auth.enabled():
+        raise HTTPException(400, CONFIG["messages"]["disabled"])
+    auth.set_notify(user["username"], body.notify)
+    return {"notify": body.notify}
+
+
+@router.post("/mail/test")
+async def mail_test(user: Dict[str, Any] = Depends(current_user)):
+    await run_in_threadpool(mailer.send_test, user)
+    return {"sent_to": user["email"]}
 
 
 @router.post("/password")
@@ -87,7 +117,7 @@ async def users():
 
 @router.post("/users", dependencies=[admin])
 async def add_user(body: NewUser):
-    return await run_in_threadpool(auth.create_user, body.username, body.password, body.role)
+    return await run_in_threadpool(auth.create_user, body.username, body.password, body.role, body.email)
 
 
 def _target(username: str, actor: Dict[str, Any]) -> str:
