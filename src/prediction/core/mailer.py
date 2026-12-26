@@ -1,13 +1,20 @@
 """
 core/mailer.py — Envío de correos por SMTP, configurado con variables de entorno.
 
-  SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM, SMTP_SECURITY (starttls|ssl|none)
+  MAIL_PROVIDER: smtp (por defecto si hay SMTP_HOST) | brevo | resend
+  SMTP: SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM, SMTP_SECURITY (starttls|ssl|none)
+  API HTTPS: MAIL_API_KEY y MAIL_FROM (remitente verificado en el proveedor)
   APP_URL (opcional): enlace que se incluye en los mensajes.
+
+Hosts como Railway (planes Free, Trial y Hobby) bloquean el SMTP saliente: usa un proveedor por API HTTPS.
 """
 from __future__ import annotations
 
+import json
 import smtplib
 import ssl
+import urllib.error
+import urllib.request
 import threading
 import time
 from email.message import EmailMessage
@@ -25,18 +32,49 @@ _recent: Dict[Tuple[str, str], float] = {}
 _lock = threading.Lock()
 
 
+def provider() -> str:
+    return (os.getenv("MAIL_PROVIDER") or ("smtp" if os.getenv("SMTP_HOST") else "")).lower()
+
+
 def enabled() -> bool:
-    return bool(os.getenv("SMTP_HOST"))
+    name = provider()
+    if name == "smtp":
+        return bool(os.getenv("SMTP_HOST"))
+    return name in CONFIG["providers"] and bool(os.getenv("MAIL_API_KEY") and os.getenv("MAIL_FROM"))
 
 
 def _clean(text: str) -> str:
     return " ".join(str(text).split())
 
 
+def _payload(kind: str, sender: str, to: str, subject: str, body: str) -> dict:
+    if kind == "brevo":
+        return {"sender": {"name": CONFIG["sender_name"], "email": sender}, "to": [{"email": to}], "subject": subject, "textContent": body}
+    return {"from": f"{CONFIG['sender_name']} <{sender}>", "to": [to], "subject": subject, "text": body}
+
+
+def send_api(name: str, to: str, subject: str, body: str) -> None:
+    spec = CONFIG["providers"][name]
+    data = json.dumps(_payload(spec["payload"], os.environ["MAIL_FROM"], to, _clean(subject)[: CONFIG["subject_max_length"]], body)).encode()
+    request = urllib.request.Request(spec["url"], data=data, method="POST", headers={
+        "Content-Type": "application/json", "Accept": "application/json",
+        spec["auth_header"]: spec["auth_prefix"] + os.environ["MAIL_API_KEY"],
+        "User-Agent": "DuckFlow/1.0",
+    })
+    try:
+        with urllib.request.urlopen(request, timeout=CONFIG["timeout_seconds"]):
+            pass
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"{name} respondió {exc.code}: {exc.read(300).decode('utf-8', 'replace')}")
+
+
 def send(to: str, subject: str, body: str) -> None:
+    name = provider()
+    if name in CONFIG["providers"]:
+        return send_api(name, to, subject, body)
     host = os.getenv("SMTP_HOST")
     if not host:
-        raise RuntimeError("SMTP_HOST no está definido.")
+        raise RuntimeError("Define MAIL_PROVIDER (brevo o resend) o SMTP_HOST.")
     user, password = os.getenv("SMTP_USER", ""), os.getenv("SMTP_PASSWORD", "")
     sender = os.getenv("SMTP_FROM") or user
     if not sender:
@@ -84,6 +122,9 @@ def send_test(user: Dict) -> None:
     subject, body = render("test", user=user["username"])
     try:
         send(user["email"], subject, body)
+    except OSError as exc:
+        hint = f" {OPTIONS['auth']['messages']['mail_blocked']}" if provider() == "smtp" else ""
+        raise HTTPException(502, f"{OPTIONS['auth']['messages']['mail_failed']} {type(exc).__name__}: {exc}.{hint}")
     except Exception as exc:
         raise HTTPException(502, f"{OPTIONS['auth']['messages']['mail_failed']} {type(exc).__name__}: {exc}")
 

@@ -142,6 +142,10 @@ remote:
   json_path_hint: data.items
 
 mail:
+  sender_name: DuckFlow
+  providers:
+    brevo: {url: "https://api.brevo.com/v3/smtp/email", auth_header: api-key, auth_prefix: "", payload: brevo}
+    resend: {url: "https://api.resend.com/emails", auth_header: Authorization, auth_prefix: "Bearer ", payload: resend}
   min_interval_seconds: 60
   timeout_seconds: 15
   subject_max_length: 150
@@ -195,7 +199,8 @@ auth:
     email_required: El correo electrónico es obligatorio.
     bad_email: El correo electrónico no es válido.
     email_exists: Ese correo ya está registrado en otra cuenta.
-    mail_disabled: El servidor no tiene configurado el correo (SMTP_HOST).
+    mail_disabled: El servidor no tiene configurado el correo (MAIL_PROVIDER o SMTP_HOST).
+    mail_blocked: Algunos hosts, como Railway en los planes Free, Trial y Hobby, bloquean el SMTP saliente; usa MAIL_PROVIDER=brevo o resend con MAIL_API_KEY y MAIL_FROM.
     mail_failed: No se pudo enviar el correo.
     wrong_current: La contraseña actual es incorrecta.
 
