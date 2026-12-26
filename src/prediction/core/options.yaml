@@ -215,6 +215,16 @@ files:
   messages:
     not_configured: Define GOOGLE_SERVICE_ACCOUNT_JSON, o bien GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET y GOOGLE_REFRESH_TOKEN, para usar Google Drive.
     bad_credentials: El valor de GOOGLE_SERVICE_ACCOUNT_JSON no es un JSON válido (se admite también en base64).
+    hints:
+      storageQuotaExceeded: "La cuenta de servicio no tiene espacio propio en Drive: usa un Drive compartido de Workspace, o cambia a tu cuenta personal con GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET y GOOGLE_REFRESH_TOKEN."
+      accessNotConfigured: "Habilita Google Drive API en el proyecto de Google Cloud."
+      SERVICE_DISABLED: "Habilita Google Drive API en el proyecto de Google Cloud."
+      rateLimitExceeded: "Google limitó las peticiones; se reintentará."
+      insufficientPermissions: "Falta permiso: el refresh token debe haberse generado con el permiso drive.file, o la carpeta debe estar compartida como Editor."
+      forbidden: "Sin permiso sobre la carpeta. Con DRIVE_FOLDER_ID, compártela como Editor con la cuenta usada; con OAuth deja que la aplicación cree la carpeta."
+      notFound: "No se encontró la carpeta. Revisa DRIVE_FOLDER_ID, o quítalo para que la aplicación cree la carpeta DuckFlow."
+      "401": "Las credenciales no son válidas o el refresh token caducó (la pantalla de consentimiento debe estar En producción)."
+      "404": "No se encontró la carpeta. Revisa DRIVE_FOLDER_ID, o quítalo para que la aplicación cree la carpeta DuckFlow."
 
 auth:
   enabled: true

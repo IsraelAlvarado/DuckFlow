@@ -81,8 +81,22 @@ def _http(method: str, url: str, **kwargs: Any) -> Any:
     if _session is None:
         _session = _new_session()
     response = _session.request(method, url, timeout=DRIVE["timeout"], **kwargs)
-    response.raise_for_status()
+    if not response.ok:
+        raise RuntimeError(_describe(response))
     return response
+
+
+def _describe(response: Any) -> str:
+    """Resume el error de Drive con su causa y una sugerencia, sin exponer la URL de la sesión."""
+    try:
+        error = response.json()["error"]
+        reasons = [item.get("reason", "") for item in error.get("errors", [])] + [error.get("status", "")]
+        detail = error.get("message", "")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        reasons, detail = [], response.text[:200]
+    hint = next((MSG["hints"][r] for r in reasons if r in MSG["hints"]), MSG["hints"].get(str(response.status_code), ""))
+    reason = next((r for r in reasons if r), "")
+    return " ".join(part for part in (f"Drive {response.status_code}" + (f" ({reason})" if reason else "") + ":", detail, hint) if part)
 
 
 def _root_id() -> str:
