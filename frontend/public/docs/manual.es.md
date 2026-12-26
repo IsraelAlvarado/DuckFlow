@@ -13,6 +13,8 @@ Este manual explica cada pestaña de la aplicación en el orden en que normalmen
 - **Idioma y tema:** español e inglés, con tema claro, oscuro o automático (sección 9).
 - **Flujo recomendado:** Cargar, Análisis, Limpiar, Transformar, Combinar, Entrenar, Modelos, Dashboard, Exportar o imprimir.
 
+**Inicio de sesión.** Al abrir DuckFlow se pide usuario y contraseña. Cada persona ve únicamente sus propios datasets y modelos. En el engranaje, **Cuenta y usuarios** permite cambiar la contraseña y cerrar sesión. Los administradores también crean, desactivan, eliminan y restablecen la contraseña de otras cuentas. Las pestañas SQL y Código solo están disponibles para administradores. Las cuentas las crea únicamente el administrador.
+
 ## 2. Interfaz y primeros pasos
 
 La pantalla tiene tres zonas: el panel lateral para cargar y elegir datasets, la barra superior con las pestañas de trabajo, y el área central donde se muestra cada herramienta.

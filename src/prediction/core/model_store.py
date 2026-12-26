@@ -14,6 +14,7 @@ import pandas as pd
 
 from core.clustering import unique_name
 from core.config import OPTIONS
+from core.context import current_owner
 from core.store import DATA_DIR, dataset_meta, make_id
 
 PREDICT = OPTIONS["predict"]
@@ -83,6 +84,7 @@ def save_model(
     joblib.dump(bundle, _bundle_path(model_id))
     meta = {
         "id": model_id,
+        "owner": current_owner.get(),
         "name": name,
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "dataset_id": dataset_id,
@@ -104,12 +106,23 @@ def save_model(
 
 def list_models() -> List[Dict[str, Any]]:
     metas = [json.loads(p.read_text(encoding="utf-8")) for p in MODELS_DIR.glob("*.json")]
-    return sorted(metas, key=lambda m: m["created_at"], reverse=True)
+    owned = [m for m in metas if m.get("owner", "") == current_owner.get()]
+    return sorted(owned, key=lambda m: m["created_at"], reverse=True)
+
+
+def assign_orphan_models(owner: str) -> None:
+    for path in MODELS_DIR.glob("*.json"):
+        meta = json.loads(path.read_text(encoding="utf-8"))
+        if not meta.get("owner"):
+            path.write_text(json.dumps({**meta, "owner": owner}, ensure_ascii=False), encoding="utf-8")
 
 
 def get_meta(model_id: str) -> Optional[Dict[str, Any]]:
     path = _meta_path(model_id)
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    if not path.exists():
+        return None
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    return meta if meta.get("owner", "") == current_owner.get() else None
 
 
 def bundle_file(model_id: str):
@@ -119,6 +132,8 @@ def bundle_file(model_id: str):
 
 def delete_model(model_id: str) -> bool:
     found = False
+    if get_meta(model_id) is None:
+        return False
     for path in (_bundle_path(model_id), _meta_path(model_id)):
         if path.exists():
             path.unlink()

@@ -159,7 +159,7 @@ async def transform_dataset(dataset_id: str, body: dict):
         elif op == "concat":
             other_ids: list = body.get("dataset_ids", [])
             axis = int(body.get("axis", 0))
-            dfs = [df] + [datasets[oid] for oid in other_ids if oid in datasets]
+            dfs = [df] + [require_dataset(oid) for oid in other_ids]
             if len(dfs) < 2:
                 raise HTTPException(400, "No se encontraron datasets adicionales.")
             df = pd.concat(dfs, axis=axis, ignore_index=(axis == 0))

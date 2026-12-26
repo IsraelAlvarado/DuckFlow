@@ -141,6 +141,32 @@ remote:
   user_agent: DuckFlow/1.0
   json_path_hint: data.items
 
+auth:
+  enabled: true
+  roles: [admin, analyst]
+  default_role: analyst
+  admin_routes: [sql, code]
+  token_ttl_hours: 12
+  min_password_length: 8
+  username_pattern: "[a-z0-9._-]{3,40}"
+  login_max_attempts: 5
+  login_window_seconds: 300
+  scrypt: {n: 16384, r: 8, p: 1}
+  messages:
+    invalid: Usuario o contraseña incorrectos.
+    throttled: Demasiados intentos fallidos. Espera unos minutos e inténtalo de nuevo.
+    unauthenticated: Inicia sesión para continuar.
+    forbidden: No tienes permisos para esta acción.
+    disabled: La autenticación está desactivada en el servidor.
+    not_configured: Define ADMIN_USERNAME y ADMIN_PASSWORD en el servidor para crear el administrador inicial.
+    bad_username: "El usuario debe tener entre 3 y 40 caracteres: letras minúsculas, números, punto, guion o guion bajo."
+    short_password: "La contraseña debe tener al menos {min} caracteres."
+    bad_role: Rol no válido.
+    exists: Ese usuario ya existe.
+    not_found: Usuario no encontrado.
+    last_admin: No puedes desactivar ni eliminar tu propia cuenta ni al último administrador.
+    wrong_current: La contraseña actual es incorrecta.
+
 code:
   dataset_var: df
   result_var: resultado

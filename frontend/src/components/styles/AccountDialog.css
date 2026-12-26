@@ -1,0 +1,17 @@
+.acc-body { display: flex; flex-direction: column; gap: 12px; }
+.acc-meta { margin: 0; font-size: 13px; color: #64748b; }
+.acc-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 10px; }
+.acc-card h3 { margin: 0; font-size: 14px; color: #0f172a; }
+.acc-card input[type='text'], .acc-card input[type='password'], .acc-card select { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 16px; min-width: 0; background: white; }
+.acc-btn { padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; color: #334155; font-weight: 600; font-size: 13px; cursor: pointer; }
+.acc-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.acc-primary { background: #0f172a; border-color: #0f172a; color: white; }
+.acc-danger { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
+.acc-logout { align-self: flex-start; }
+.acc-scroll { overflow-x: auto; }
+.acc-scroll table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.acc-scroll th, .acc-scroll td { padding: 6px 8px; border-bottom: 1px solid #e2e8f0; text-align: left; white-space: nowrap; }
+.acc-actions { display: flex; gap: 6px; }
+.acc-alert { padding: 10px 12px; border-radius: 8px; font-size: 13px; overflow-wrap: anywhere; }
+.acc-error { background: #fef2f2; color: #b91c1c; }
+.acc-ok { background: #f0fdf4; color: #15803d; }

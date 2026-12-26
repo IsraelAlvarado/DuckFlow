@@ -1,0 +1,10 @@
+.login-page { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 16px; background: #f8fafc; box-sizing: border-box; }
+.login-card { width: min(380px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background: white; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08); }
+.login-title { margin: 0; font-size: 24px; color: #0f172a; text-align: center; }
+.login-subtitle { margin: 0; text-align: center; font-size: 13px; color: #64748b; }
+.login-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #475569; }
+.login-field input { padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 16px; min-width: 0; }
+.login-btn { padding: 11px; border: 0; border-radius: 6px; background: #0f172a; color: white; font-weight: 600; cursor: pointer; }
+.login-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.login-alert { padding: 10px 12px; border-radius: 8px; background: #fef2f2; color: #b91c1c; font-size: 13px; overflow-wrap: anywhere; }
+.login-wait { min-height: 100vh; min-height: 100dvh; background: #f8fafc; }

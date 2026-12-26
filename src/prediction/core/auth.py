@@ -1,0 +1,219 @@
+"""
+core/auth.py — Usuarios, contraseñas con hash y tokens firmados.
+
+Los usuarios viven en un SQLite propio (AUTH_DB_PATH). El token es stateless
+(HMAC-SHA256) pero se valida contra la tabla en cada petición, de modo que borrar
+un usuario o cambiar su contraseña invalida sus sesiones.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import sqlite3
+import threading
+import time
+from collections import defaultdict, deque
+from pathlib import Path
+from typing import Any, Deque, Dict, List, Optional, Tuple
+
+from fastapi import HTTPException, Request
+
+from core.config import OPTIONS
+
+CONFIG = OPTIONS["auth"]
+_USERNAME = re.compile(CONFIG["username_pattern"])
+_lock = threading.Lock()
+_con: Optional[sqlite3.Connection] = None
+_attempts: Dict[Tuple[str, str], Deque[float]] = defaultdict(deque)
+
+
+def enabled() -> bool:
+    flag = os.getenv("AUTH_ENABLED")
+    return CONFIG["enabled"] if flag is None else flag.lower() in ("1", "true", "yes")
+
+
+def _db() -> sqlite3.Connection:
+    global _con
+    if _con is None:
+        default = Path(os.getenv("DB_PATH", "data/catalog.sqlite")).with_name("users.sqlite")
+        path = Path(os.getenv("AUTH_DB_PATH", str(default)))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _con = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+        _con.execute(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                username TEXT PRIMARY KEY,
+                password_hash TEXT NOT NULL,
+                role TEXT NOT NULL,
+                active INTEGER NOT NULL DEFAULT 1,
+                pv INTEGER NOT NULL DEFAULT 1,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        global _secret_dir
+        _secret_dir = path.parent
+    return _con
+
+
+_secret_dir: Path = Path("data")
+
+
+def _secret() -> bytes:
+    env = os.getenv("AUTH_SECRET")
+    if env:
+        return env.encode()
+    _db()
+    file = _secret_dir / "auth_secret"
+    if not file.exists():
+        file.write_text(secrets.token_hex(32))
+        file.chmod(0o600)
+    return file.read_text().strip().encode()
+
+
+def hash_password(password: str) -> str:
+    p = CONFIG["scrypt"]
+    salt = secrets.token_bytes(16)
+    digest = hashlib.scrypt(password.encode(), salt=salt, n=p["n"], r=p["r"], p=p["p"], dklen=32)
+    return "$".join(["scrypt", str(p["n"]), str(p["r"]), str(p["p"]), base64.b64encode(salt).decode(), base64.b64encode(digest).decode()])
+
+
+def verify_password(password: str, stored: str) -> bool:
+    try:
+        _, n, r, p, salt, digest = stored.split("$")
+        expected = base64.b64decode(digest)
+        actual = hashlib.scrypt(password.encode(), salt=base64.b64decode(salt), n=int(n), r=int(r), p=int(p), dklen=len(expected))
+    except (ValueError, TypeError):
+        return False
+    return hmac.compare_digest(actual, expected)
+
+
+_DUMMY = None
+
+
+def _normalize(username: str) -> str:
+    return username.strip().lower()
+
+
+def _validate(username: str, password: Optional[str] = None, role: Optional[str] = None) -> None:
+    if not _USERNAME.fullmatch(username):
+        raise HTTPException(400, CONFIG["messages"]["bad_username"])
+    if password is not None and len(password) < CONFIG["min_password_length"]:
+        raise HTTPException(400, CONFIG["messages"]["short_password"].format(min=CONFIG["min_password_length"]))
+    if role is not None and role not in CONFIG["roles"]:
+        raise HTTPException(400, CONFIG["messages"]["bad_role"])
+
+
+def _row(username: str) -> Optional[Dict[str, Any]]:
+    row = _db().execute("SELECT username, password_hash, role, active, pv FROM users WHERE username = ?", [username]).fetchone()
+    return None if row is None else dict(zip(("username", "password_hash", "role", "active", "pv"), row))
+
+
+def count_users() -> int:
+    return _db().execute("SELECT COUNT(*) FROM users").fetchone()[0]
+
+
+def list_users() -> List[Dict[str, Any]]:
+    rows = _db().execute("SELECT username, role, active, created_at FROM users ORDER BY created_at, username").fetchall()
+    return [{"username": u, "role": r, "active": bool(a), "created_at": str(c)} for u, r, a, c in rows]
+
+
+def create_user(username: str, password: str, role: str) -> Dict[str, Any]:
+    username = _normalize(username)
+    _validate(username, password, role)
+    with _lock:
+        if _row(username):
+            raise HTTPException(409, CONFIG["messages"]["exists"])
+        _db().execute("INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)", [username, hash_password(password), role])
+    return {"username": username, "role": role}
+
+
+def set_password(username: str, password: str) -> None:
+    _validate(username, password)
+    _db().execute("UPDATE users SET password_hash = ?, pv = pv + 1 WHERE username = ?", [hash_password(password), username])
+
+
+def set_active(username: str, active: bool) -> None:
+    _db().execute("UPDATE users SET active = ?, pv = pv + 1 WHERE username = ?", [int(active), username])
+
+
+def delete_user(username: str) -> None:
+    _db().execute("DELETE FROM users WHERE username = ?", [username])
+
+
+def admin_count() -> int:
+    return _db().execute("SELECT COUNT(*) FROM users WHERE role = 'admin' AND active = 1").fetchone()[0]
+
+
+def bootstrap() -> Optional[str]:
+    """Crea el administrador inicial desde variables de entorno si no hay usuarios."""
+    if not enabled() or count_users():
+        return None
+    username, password = os.getenv("ADMIN_USERNAME", ""), os.getenv("ADMIN_PASSWORD", "")
+    if not (username and password):
+        return None
+    create_user(username, password, "admin")
+    return _normalize(username)
+
+
+def _sign(payload: bytes) -> str:
+    return hmac.new(_secret(), payload, hashlib.sha256).hexdigest()
+
+
+def issue_token(user: Dict[str, Any]) -> str:
+    body = base64.urlsafe_b64encode(json.dumps({
+        "sub": user["username"], "pv": user["pv"], "exp": int(time.time() + CONFIG["token_ttl_hours"] * 3600),
+    }).encode())
+    return f"{body.decode()}.{_sign(body)}"
+
+
+def _throttle(key: Tuple[str, str]) -> None:
+    window, limit = CONFIG["login_window_seconds"], CONFIG["login_max_attempts"]
+    now = time.monotonic()
+    attempts = _attempts[key]
+    while attempts and now - attempts[0] > window:
+        attempts.popleft()
+    if len(attempts) >= limit:
+        raise HTTPException(429, CONFIG["messages"]["throttled"])
+
+
+def login(username: str, password: str, client: str) -> Dict[str, Any]:
+    global _DUMMY
+    username = _normalize(username)
+    key = (client, username)
+    _throttle(key)
+    user = _row(username)
+    if _DUMMY is None:
+        _DUMMY = hash_password(secrets.token_hex(8))
+    valid = verify_password(password, user["password_hash"] if user else _DUMMY)
+    if not (user and valid and user["active"]):
+        _attempts[key].append(time.monotonic())
+        raise HTTPException(401, CONFIG["messages"]["invalid"])
+    _attempts.pop(key, None)
+    return {"token": issue_token(user), "user": {"username": user["username"], "role": user["role"]}}
+
+
+def user_from_token(token: str) -> Optional[Dict[str, Any]]:
+    try:
+        body, signature = token.rsplit(".", 1)
+        if not hmac.compare_digest(signature, _sign(body.encode())):
+            return None
+        data = json.loads(base64.urlsafe_b64decode(body))
+    except (ValueError, TypeError):
+        return None
+    if data.get("exp", 0) < time.time():
+        return None
+    user = _row(data.get("sub", ""))
+    if not user or not user["active"] or user["pv"] != data.get("pv"):
+        return None
+    return {"username": user["username"], "role": user["role"]}
+
+
+def client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    return forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "")

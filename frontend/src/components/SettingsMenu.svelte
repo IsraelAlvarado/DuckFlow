@@ -3,12 +3,15 @@
   import { settings } from '../state/settings';
   import { t } from '../state/i18n';
   import InfoDialog from './InfoDialog.svelte';
+  import AccountDialog from './AccountDialog.svelte';
+  import { session } from '../state/auth';
 
   export let ui: any = null;
   export let apiBase = '';
 
   let open = false;
   let infoOpen = false;
+  let accountOpen = false;
   let root: HTMLElement;
   let models: string[] = [];
   let defaultModel = '';
@@ -91,9 +94,16 @@
       </label>
 
       <button class="st-info" on:click={() => { infoOpen = true; open = false; }}>{$t('settings.info')}</button>
+      {#if $session}
+        <button class="st-info" on:click={() => { accountOpen = true; open = false; }}>{$t('account.open')}</button>
+      {/if}
     </div>
   {/if}
 </div>
+
+{#if accountOpen}
+  <AccountDialog on:close={() => (accountOpen = false)} />
+{/if}
 
 {#if infoOpen}
   <InfoDialog manual={ui?.manual} on:close={() => (infoOpen = false)} />

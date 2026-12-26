@@ -16,6 +16,7 @@ from fastapi.responses import StreamingResponse
 
 from core import formats, remote
 from core.config import OPTIONS
+from core.context import current_owner
 from core.engine import (
     DEFAULT_ENGINE,
     EXTENSIONS,
@@ -207,7 +208,7 @@ async def upload_archive(file: UploadFile = File(...)):
         raise HTTPException(400, f"Error leyendo archivo comprimido: {exc}")
 
     archive_id = make_id()
-    archives[archive_id] = {"path": tmp.name, "type": suffix, "name": file.filename}
+    archives[archive_id] = {"path": tmp.name, "type": suffix, "name": file.filename, "owner": current_owner.get()}
     return {"archive_id": archive_id, "files": csv_files, "total": len(csv_files)}
 
 
@@ -235,7 +236,7 @@ async def extract_from_archive(
             f"Engine '{engine}' no soportado. Usa: {', '.join(SUPPORTED_ENGINES)}",
         )
 
-    if archive_id not in archives:
+    if archive_id not in archives or archives[archive_id].get("owner", "") != current_owner.get():
         raise HTTPException(404, "Archivo temporal no encontrado o expirado.")
 
     arc = archives[archive_id]

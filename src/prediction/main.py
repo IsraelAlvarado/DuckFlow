@@ -14,18 +14,22 @@ if str(_PKG_DIR) not in sys.path:
 
 import pandas as pd
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 load_dotenv()
 
-from core.store import load_all
+from core import auth as auth_core
+from core.deps import current_user, require_role
+from core.model_store import assign_orphan_models
+from core.store import assign_orphans, load_all
 from routers import (
     clean,
     code,
     cluster,
     dashboard,
     assistant,
+    auth,
     models,
     datasets,
     eda,
@@ -42,6 +46,12 @@ from routers import (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     load_all()
+    admin = auth_core.bootstrap() if auth_core.enabled() else None
+    if admin is None and auth_core.enabled() and auth_core.count_users():
+        admin = next(u['username'] for u in auth_core.list_users() if u['role'] == 'admin')
+    if admin:
+        assign_orphans(admin)
+        assign_orphan_models(admin)
     yield
 
 
@@ -57,28 +67,27 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Content-Disposition"],
 )
 
 PREFIX = "/api/v1"
 
-app.include_router(datasets.router,        prefix=PREFIX)
-app.include_router(eda.router,             prefix=PREFIX)
-app.include_router(clean.router,           prefix=PREFIX)
-app.include_router(merge.router,           prefix=PREFIX)
-app.include_router(transform.router,       prefix=PREFIX)
-app.include_router(sql.router,             prefix=PREFIX)
-app.include_router(code.router,            prefix=PREFIX)
-app.include_router(stats.router,           prefix=PREFIX)
-app.include_router(kaggle.router,          prefix=PREFIX)
-app.include_router(export_analysis.router, prefix=PREFIX)
-app.include_router(cluster.router,         prefix=PREFIX)
-app.include_router(dashboard.router,       prefix=PREFIX)
-app.include_router(assistant.router,       prefix=PREFIX)
-app.include_router(models.router,          prefix=PREFIX)
-app.include_router(train.router,           prefix=PREFIX)  # train al final por /train/models
+USER = [Depends(current_user)]
+ADMIN = [Depends(require_role("admin"))]
+RESTRICTED = set(auth_core.CONFIG["admin_routes"])
+
+app.include_router(auth.router, prefix=PREFIX)
+for name, module in (
+    ("datasets", datasets), ("eda", eda), ("clean", clean), ("merge", merge),
+    ("transform", transform), ("sql", sql), ("code", code), ("stats", stats),
+    ("kaggle", kaggle), ("export_analysis", export_analysis), ("cluster", cluster),
+    ("dashboard", dashboard), ("assistant", assistant), ("models", models),
+    ("train", train),  # train al final por /train/models
+):
+    app.include_router(module.router, prefix=PREFIX, dependencies=ADMIN if name in RESTRICTED else USER)
 
 
-@app.post("/api/v1/analyze")
+@app.post("/api/v1/analyze", dependencies=USER)
 async def analyze_legacy(file: UploadFile = File(...)):
     if not file.filename.lower().endswith(".csv"):
         raise HTTPException(400, "El archivo debe ser CSV.")

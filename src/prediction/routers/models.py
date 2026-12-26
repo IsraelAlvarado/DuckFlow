@@ -82,6 +82,7 @@ async def models_list():
 @router.post("/models")
 async def models_save(body: Dict[str, Any]):
     dataset_id, algorithm = body.get("dataset_id"), body.get("model")
+    require_dataset(str(dataset_id))
     cached = _training_cache.get(dataset_id)
     if not cached or algorithm not in cached["models"]:
         raise HTTPException(

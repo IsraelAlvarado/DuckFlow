@@ -21,6 +21,8 @@ from typing import Dict, Optional
 import pandas as pd
 from fastapi import HTTPException
 
+from core.context import current_owner
+
 DATA_DIR = Path(os.getenv("DATA_DIR", "data/datasets"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -42,6 +44,7 @@ def _history_path(dataset_id: str) -> Path:
     return DATA_DIR / f"{dataset_id}.history.json"
 
 def load_history(dataset_id: str) -> dict:
+    assert_access(dataset_id)
     path = _history_path(dataset_id)
     if path.exists():
         return {"clusterings": [], **_json.loads(path.read_text(encoding="utf-8"))}
@@ -83,12 +86,15 @@ def _get_con_sqlite() -> sqlite3.Connection:
             created_at               TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    if "owner" not in [c[1] for c in _con_sqlite.execute("PRAGMA table_info(datasets)")]:
+        _con_sqlite.execute("ALTER TABLE datasets ADD COLUMN owner TEXT")
     return _con_sqlite
 
 def _row_to_meta_sqlite(row) -> dict:
     (id_, name, ppath, rows, feats, cols, num_cols, cat_cols,
-     dt_cols, missing, dupes, mem_kb, created_at) = row
+     dt_cols, missing, dupes, mem_kb, created_at) = row[:13]
     return {
+        "owner":                     (row[13] if len(row) > 13 else None) or "",
         "id":                        id_,
         "name":                      name,
         "total_rows":                rows,
@@ -133,12 +139,14 @@ def _get_con_pg():
                 created_at               TIMESTAMP DEFAULT NOW()
             )
         """)
+        cur.execute("ALTER TABLE datasets ADD COLUMN IF NOT EXISTS owner TEXT")
     return _con_pg
 
 def _row_to_meta_pg(row) -> dict:
     (id_, name, ppath, rows, feats, cols, num_cols, cat_cols,
-     dt_cols, missing, dupes, mem_kb, created_at) = row
+     dt_cols, missing, dupes, mem_kb, created_at) = row[:13]
     return {
+        "owner":                     (row[13] if len(row) > 13 else None) or "",
         "id":                        id_,
         "name":                      name,
         "total_rows":                rows,
@@ -185,6 +193,9 @@ def _fetchall(sql: str, params: Optional[list] = None) -> list:
 def register(df: pd.DataFrame, name: str,
              dataset_id: Optional[str] = None) -> dict:
     did = dataset_id or make_id()
+    owner = current_owner.get()
+    if dataset_id:
+        assert_access(dataset_id)
 
     numeric_cols     = df.select_dtypes(include="number").columns.tolist()
     categorical_cols = df.select_dtypes(include=["object", "category"]).columns.tolist()
@@ -207,6 +218,7 @@ def register(df: pd.DataFrame, name: str,
         "missing_total":             int(df.isnull().sum().sum()),
         "duplicates":                int(df.duplicated().sum()),
         "memory_kb":                 round(df.memory_usage(deep=True).sum() / 1024, 2),
+        "owner":                     owner,
     }
 
     if USE_SUPABASE:
@@ -214,8 +226,8 @@ def register(df: pd.DataFrame, name: str,
             INSERT INTO datasets
               (id, name, parquet_path, total_rows, total_features,
                columns_json, numeric_columns_json, categorical_columns_json,
-               datetime_columns_json, missing_total, duplicates, memory_kb)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+               datetime_columns_json, missing_total, duplicates, memory_kb, owner)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (id) DO UPDATE SET
               name = EXCLUDED.name,
               parquet_path = EXCLUDED.parquet_path,
@@ -227,7 +239,8 @@ def register(df: pd.DataFrame, name: str,
               datetime_columns_json = EXCLUDED.datetime_columns_json,
               missing_total = EXCLUDED.missing_total,
               duplicates = EXCLUDED.duplicates,
-              memory_kb = EXCLUDED.memory_kb
+              memory_kb = EXCLUDED.memory_kb,
+              owner = EXCLUDED.owner
         """, [
             did, name, str(ppath),
             info["total_rows"], info["total_features"],
@@ -238,14 +251,15 @@ def register(df: pd.DataFrame, name: str,
             info["missing_total"],
             info["duplicates"],
             info["memory_kb"],
+            owner,
         ])
     else:
         _execute("""
             INSERT OR REPLACE INTO datasets
               (id, name, parquet_path, total_rows, total_features,
                columns_json, numeric_columns_json, categorical_columns_json,
-               datetime_columns_json, missing_total, duplicates, memory_kb)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               datetime_columns_json, missing_total, duplicates, memory_kb, owner)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, [
             did, name, str(ppath),
             info["total_rows"], info["total_features"],
@@ -256,6 +270,7 @@ def register(df: pd.DataFrame, name: str,
             info["missing_total"],
             info["duplicates"],
             info["memory_kb"],
+            owner,
         ])
 
     datasets[did]     = df
@@ -263,7 +278,25 @@ def register(df: pd.DataFrame, name: str,
     return info
 
 
+def _owner_of(dataset_id: str) -> Optional[str]:
+    meta = dataset_meta.get(dataset_id)
+    if meta is not None and "owner" in meta:
+        return meta["owner"]
+    rows = _fetchall(
+        "SELECT owner FROM datasets WHERE id = %s" if USE_SUPABASE else "SELECT owner FROM datasets WHERE id = ?",
+        [dataset_id],
+    )
+    return None if not rows else (rows[0][0] or "")
+
+
+def assert_access(dataset_id: str) -> None:
+    owner = _owner_of(dataset_id)
+    if owner is not None and owner != current_owner.get():
+        raise HTTPException(status_code=404, detail="Dataset no encontrado.")
+
+
 def require_dataset(dataset_id: str) -> pd.DataFrame:
+    assert_access(dataset_id)
     if dataset_id in datasets:
         return datasets[dataset_id]
 
@@ -286,6 +319,7 @@ def require_dataset(dataset_id: str) -> pd.DataFrame:
 
 
 def delete_dataset(dataset_id: str) -> None:
+    assert_access(dataset_id)
     if USE_SUPABASE:
         _execute("DELETE FROM datasets WHERE id = %s", [dataset_id])
     else:
@@ -299,6 +333,17 @@ def delete_dataset(dataset_id: str) -> None:
 
 
 def list_meta() -> list:
+    owner = current_owner.get()
+    return [m for m in _all_meta() if m["owner"] == owner]
+
+
+def assign_orphans(owner: str) -> None:
+    marker = "%s" if USE_SUPABASE else "?"
+    _execute(f"UPDATE datasets SET owner = {marker} WHERE owner IS NULL OR owner = ''", [owner])
+    _all_meta()
+
+
+def _all_meta() -> list:
     rows = _fetchall(
         "SELECT * FROM datasets ORDER BY created_at ASC"
     )
@@ -314,7 +359,7 @@ def list_meta() -> list:
 
 
 def load_all() -> None:
-    for m in list_meta():
+    for m in _all_meta():
         dataset_meta[m["id"]] = m
     backend = "Supabase PostgreSQL" if USE_SUPABASE else "SQLite"
     print(f"[store] Catalog loaded ({backend}): {len(dataset_meta)} dataset(s) found.")
