@@ -24,12 +24,15 @@ from typing import Any, Deque, Dict, List, Optional, Tuple
 from fastapi import HTTPException, Request
 
 from core.config import OPTIONS
+from core.database import Database
 
 CONFIG = OPTIONS["auth"]
 _USERNAME = re.compile(CONFIG["username_pattern"])
 _EMAIL = re.compile(CONFIG["email_pattern"])
 _lock = threading.Lock()
-_con: Optional[sqlite3.Connection] = None
+_database: Optional[Database] = None
+_user_cache: Dict[str, Tuple[float, Optional[Dict[str, Any]]]] = {}
+_secret_cache: Optional[bytes] = None
 bootstrap_error = ""
 _attempts: Dict[Tuple[str, str], Deque[float]] = defaultdict(deque)
 
@@ -39,49 +42,64 @@ def enabled() -> bool:
     return CONFIG["enabled"] if flag is None else flag.lower() in ("1", "true", "yes")
 
 
-def _db() -> sqlite3.Connection:
-    global _con
-    if _con is None:
-        default = Path(os.getenv("DB_PATH", "data/catalog.sqlite")).with_name("users.sqlite")
-        path = Path(os.getenv("AUTH_DB_PATH", str(default)))
-        path.parent.mkdir(parents=True, exist_ok=True)
-        _con = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
-        _con.execute(
-            """
-            CREATE TABLE IF NOT EXISTS users (
-                username TEXT PRIMARY KEY,
-                password_hash TEXT NOT NULL,
-                role TEXT NOT NULL,
-                active INTEGER NOT NULL DEFAULT 1,
-                pv INTEGER NOT NULL DEFAULT 1,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-            """
+def _sqlite_path() -> Path:
+    default = Path(os.getenv("DB_PATH", "data/catalog.sqlite")).with_name("users.sqlite")
+    return Path(os.getenv("AUTH_DB_PATH", str(default)))
+
+
+def _sqlite_setup(con: sqlite3.Connection) -> None:
+    con.execute(
+        """
+        CREATE TABLE IF NOT EXISTS users (
+            username TEXT PRIMARY KEY,
+            password_hash TEXT NOT NULL,
+            role TEXT NOT NULL,
+            active INTEGER NOT NULL DEFAULT 1,
+            pv INTEGER NOT NULL DEFAULT 1,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
-        columns = [c[1] for c in _con.execute("PRAGMA table_info(users)")]
-        if "email" not in columns:
-            _con.execute("ALTER TABLE users ADD COLUMN email TEXT")
-        if "notify" not in columns:
-            _con.execute("ALTER TABLE users ADD COLUMN notify INTEGER NOT NULL DEFAULT 1")
-        _con.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (email) WHERE email IS NOT NULL")
-        global _secret_dir
-        _secret_dir = path.parent
-    return _con
+        """
+    )
+    columns = [c[1] for c in con.execute("PRAGMA table_info(users)")]
+    if "email" not in columns:
+        con.execute("ALTER TABLE users ADD COLUMN email TEXT")
+    if "notify" not in columns:
+        con.execute("ALTER TABLE users ADD COLUMN notify INTEGER NOT NULL DEFAULT 1")
+    con.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (email) WHERE email IS NOT NULL")
 
 
-_secret_dir: Path = Path("data")
+def _db() -> Database:
+    global _database
+    if _database is None:
+        _database = Database(_sqlite_path, _sqlite_setup)
+    return _database
 
 
 def _secret() -> bytes:
+    global _secret_cache
     env = os.getenv("AUTH_SECRET")
     if env:
         return env.encode()
-    _db()
-    file = _secret_dir / "auth_secret"
+    if _secret_cache is None:
+        _secret_cache = _stored_secret().encode()
+    return _secret_cache
+
+
+def _stored_secret() -> str:
+    db = _db()
+    if db.mysql:
+        query = "SELECT setting_value AS value FROM app_settings WHERE setting_key = 'auth_secret'"
+        row = db.one(query)
+        if not row:
+            db.execute("INSERT OR IGNORE INTO app_settings (setting_key, setting_value) VALUES ('auth_secret', ?)", [secrets.token_hex(32)])
+            row = db.one(query)
+        return row["value"]
+    file = _sqlite_path().parent / "auth_secret"
     if not file.exists():
+        file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(secrets.token_hex(32))
         file.chmod(0o600)
-    return file.read_text().strip().encode()
+    return file.read_text().strip()
 
 
 def hash_password(password: str) -> str:
@@ -118,17 +136,31 @@ def _validate(username: str, password: Optional[str] = None, role: Optional[str]
 
 
 def _row(username: str) -> Optional[Dict[str, Any]]:
-    row = _db().execute("SELECT username, password_hash, role, active, pv, email, notify FROM users WHERE username = ?", [username]).fetchone()
-    return None if row is None else dict(zip(("username", "password_hash", "role", "active", "pv", "email", "notify"), row))
+    return _db().one("SELECT username, password_hash, role, active, pv, email, notify FROM users WHERE username = ?", [username])
+
+
+def _forget(username: str) -> None:
+    _user_cache.pop(username, None)
+
+
+def _cached_row(username: str) -> Optional[Dict[str, Any]]:
+    ttl = CONFIG["user_cache_seconds"] if _db().mysql else 0
+    hit = _user_cache.get(username)
+    if ttl and hit and hit[0] > time.monotonic():
+        return hit[1]
+    row = _row(username)
+    if ttl:
+        _user_cache[username] = (time.monotonic() + ttl, row)
+    return row
 
 
 def count_users() -> int:
-    return _db().execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    return _db().one("SELECT COUNT(*) AS n FROM users")["n"]
 
 
 def list_users() -> List[Dict[str, Any]]:
-    rows = _db().execute("SELECT username, role, active, created_at, email, notify FROM users ORDER BY created_at, username").fetchall()
-    return [{"username": u, "role": r, "active": bool(a), "created_at": str(c), "email": e or "", "notify": bool(n)} for u, r, a, c, e, n in rows]
+    rows = _db().all("SELECT username, role, active, created_at, email, notify FROM users ORDER BY created_at, username")
+    return [{"username": r["username"], "role": r["role"], "active": bool(r["active"]), "created_at": str(r["created_at"]), "email": r["email"] or "", "notify": bool(r["notify"])} for r in rows]
 
 
 def normalize_email(email: Optional[str], required: bool = True) -> Optional[str]:
@@ -143,7 +175,7 @@ def normalize_email(email: Optional[str], required: bool = True) -> Optional[str
 
 
 def _email_taken(email: str, username: str) -> bool:
-    row = _db().execute("SELECT username FROM users WHERE email = ? AND username <> ?", [email, username]).fetchone()
+    row = _db().one("SELECT username FROM users WHERE email = ? AND username <> ?", [email, username])
     return row is not None
 
 
@@ -157,6 +189,7 @@ def create_user(username: str, password: str, role: str, email: Optional[str] = 
         if email and _email_taken(email, username):
             raise HTTPException(409, CONFIG["messages"]["email_exists"])
         _db().execute("INSERT INTO users (username, password_hash, role, email) VALUES (?, ?, ?, ?)", [username, hash_password(password), role, email])
+    _forget(username)
     return {"username": username, "role": role}
 
 
@@ -166,28 +199,33 @@ def set_email(username: str, email: str) -> str:
         if _email_taken(email, username):
             raise HTTPException(409, CONFIG["messages"]["email_exists"])
         _db().execute("UPDATE users SET email = ? WHERE username = ?", [email, username])
+    _forget(username)
     return email
 
 
 def set_notify(username: str, notify: bool) -> None:
     _db().execute("UPDATE users SET notify = ? WHERE username = ?", [int(notify), username])
+    _forget(username)
 
 
 def set_password(username: str, password: str) -> None:
     _validate(username, password)
     _db().execute("UPDATE users SET password_hash = ?, pv = pv + 1 WHERE username = ?", [hash_password(password), username])
+    _forget(username)
 
 
 def set_active(username: str, active: bool) -> None:
     _db().execute("UPDATE users SET active = ?, pv = pv + 1 WHERE username = ?", [int(active), username])
+    _forget(username)
 
 
 def delete_user(username: str) -> None:
     _db().execute("DELETE FROM users WHERE username = ?", [username])
+    _forget(username)
 
 
 def admin_count() -> int:
-    return _db().execute("SELECT COUNT(*) FROM users WHERE role = 'admin' AND active = 1").fetchone()[0]
+    return _db().one("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND active = 1")["n"]
 
 
 def bootstrap() -> Optional[str]:
@@ -255,7 +293,7 @@ def user_from_token(token: str) -> Optional[Dict[str, Any]]:
         return None
     if data.get("exp", 0) < time.time():
         return None
-    user = _row(data.get("sub", ""))
+    user = _cached_row(data.get("sub", ""))
     if not user or not user["active"] or user["pv"] != data.get("pv"):
         return None
     return {"username": user["username"], "role": user["role"], "email": user["email"] or "", "notify": bool(user["notify"])}

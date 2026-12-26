@@ -170,8 +170,24 @@ mail:
     due_line: "Fecha límite: {date}"
     link_line: "Abrir DuckFlow: {url}"
 
+persistence:
+  backend: sqlite
+  backend_env: APP_DB
+  mysql:
+    env_prefix: DB
+    database_env: APP_DB_DATABASE
+    ssl_env: APP_DB_SSL
+    port: 4000
+    ssl: true
+    timeout: 30
+    charset: utf8mb4
+    schema_file: schema_mysql.sql
+  messages:
+    not_configured: Define DB_HOST, DB_USERNAME, DB_PASSWORD y DB_DATABASE para usar TiDB como almacenamiento.
+
 auth:
   enabled: true
+  user_cache_seconds: 10
   roles: [admin, analyst]
   default_role: analyst
   admin_routes: [sql, code]

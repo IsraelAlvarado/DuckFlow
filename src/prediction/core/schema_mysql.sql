@@ -1,0 +1,85 @@
+CREATE TABLE IF NOT EXISTS users (
+    username VARCHAR(40) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    role VARCHAR(20) NOT NULL,
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    pv INT NOT NULL DEFAULT 1,
+    email VARCHAR(254) NULL,
+    notify TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (username),
+    UNIQUE KEY users_email (email)
+);
+
+CREATE TABLE IF NOT EXISTS app_settings (
+    setting_key VARCHAR(64) NOT NULL,
+    setting_value VARCHAR(255) NOT NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (setting_key)
+);
+
+CREATE TABLE IF NOT EXISTS teams (
+    id VARCHAR(32) NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    description TEXT NOT NULL,
+    owner VARCHAR(40) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY teams_owner (owner)
+);
+
+CREATE TABLE IF NOT EXISTS members (
+    team_id VARCHAR(32) NOT NULL,
+    username VARCHAR(40) NOT NULL,
+    PRIMARY KEY (team_id, username),
+    KEY members_username (username)
+);
+
+CREATE TABLE IF NOT EXISTS boards (
+    id VARCHAR(32) NOT NULL,
+    team_id VARCHAR(32) NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY boards_team (team_id)
+);
+
+CREATE TABLE IF NOT EXISTS lists (
+    id VARCHAR(32) NOT NULL,
+    board_id VARCHAR(32) NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    position INT NOT NULL,
+    PRIMARY KEY (id),
+    KEY lists_board (board_id, position)
+);
+
+CREATE TABLE IF NOT EXISTS cards (
+    id VARCHAR(32) NOT NULL,
+    list_id VARCHAR(32) NOT NULL,
+    board_id VARCHAR(32) NOT NULL,
+    title VARCHAR(500) NOT NULL,
+    description TEXT NOT NULL,
+    assignee VARCHAR(40) NOT NULL DEFAULT '',
+    start_date VARCHAR(10) NOT NULL DEFAULT '',
+    due_date VARCHAR(10) NOT NULL DEFAULT '',
+    progress INT NOT NULL DEFAULT 0,
+    labels VARCHAR(500) NOT NULL,
+    position INT NOT NULL,
+    created_by VARCHAR(40) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY cards_list (list_id, position),
+    KEY cards_board (board_id),
+    KEY cards_assignee (assignee)
+);
+
+CREATE TABLE IF NOT EXISTS comments (
+    id VARCHAR(32) NOT NULL,
+    card_id VARCHAR(32) NOT NULL,
+    author VARCHAR(40) NOT NULL,
+    body TEXT NOT NULL,
+    created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (id),
+    KEY comments_card (card_id, created_at)
+);

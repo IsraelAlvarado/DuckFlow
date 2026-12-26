@@ -17,12 +17,13 @@ from typing import Any, Dict, List, Optional
 from fastapi import HTTPException
 
 from core import mailer
+from core.database import Database
 from core.config import OPTIONS
 
 CONFIG = OPTIONS["teams"]
 MSG = CONFIG["messages"]
 _lock = threading.RLock()
-_con: Optional[sqlite3.Connection] = None
+_database: Optional[Database] = None
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS teams (
@@ -57,17 +58,22 @@ CREATE TABLE IF NOT EXISTS comments (
 """
 
 
-def db() -> sqlite3.Connection:
-    global _con
-    if _con is None:
-        default = Path(os.getenv("DB_PATH", "data/catalog.sqlite")).with_name("teams.sqlite")
-        path = Path(os.getenv("TEAMS_DB_PATH", str(default)))
-        path.parent.mkdir(parents=True, exist_ok=True)
-        _con = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
-        _con.execute("PRAGMA foreign_keys = ON")
-        _con.executescript(SCHEMA)
-        _migrate(_con)
-    return _con
+def _sqlite_path() -> Path:
+    default = Path(os.getenv("DB_PATH", "data/catalog.sqlite")).with_name("teams.sqlite")
+    return Path(os.getenv("TEAMS_DB_PATH", str(default)))
+
+
+def _sqlite_setup(con: sqlite3.Connection) -> None:
+    con.execute("PRAGMA foreign_keys = ON")
+    con.executescript(SCHEMA)
+    _migrate(con)
+
+
+def db() -> Database:
+    global _database
+    if _database is None:
+        _database = Database(_sqlite_path, _sqlite_setup)
+    return _database
 
 
 def _migrate(con: sqlite3.Connection) -> None:
@@ -78,14 +84,16 @@ def _migrate(con: sqlite3.Connection) -> None:
 
 
 def _all(sql: str, args: List[Any] = ()) -> List[Dict[str, Any]]:
-    cur = db().execute(sql, list(args))
-    names = [c[0] for c in cur.description]
-    return [dict(zip(names, row)) for row in cur.fetchall()]
+    return db().all(sql, args)
 
 
 def _one(sql: str, args: List[Any] = ()) -> Optional[Dict[str, Any]]:
-    rows = _all(sql, args)
-    return rows[0] if rows else None
+    return db().one(sql, args)
+
+
+def _purge_cards(where: str, args: List[Any]) -> None:
+    db().execute(f"DELETE FROM comments WHERE card_id IN (SELECT id FROM cards WHERE {where})", args)
+    db().execute(f"DELETE FROM cards WHERE {where}", args)
 
 
 def _uid() -> str:
@@ -188,7 +196,13 @@ def update_team(team_id: str, user: Dict[str, Any], name: Any, description: Any)
 
 def delete_team(team_id: str, user: Dict[str, Any]) -> None:
     owner_team(team_id, user)
-    db().execute("DELETE FROM teams WHERE id = ?", [team_id])
+    boards = "SELECT id FROM boards WHERE team_id = ?"
+    with _lock:
+        _purge_cards(f"board_id IN ({boards})", [team_id])
+        db().execute(f"DELETE FROM lists WHERE board_id IN ({boards})", [team_id])
+        db().execute("DELETE FROM boards WHERE team_id = ?", [team_id])
+        db().execute("DELETE FROM members WHERE team_id = ?", [team_id])
+        db().execute("DELETE FROM teams WHERE id = ?", [team_id])
 
 
 def add_member(team_id: str, user: Dict[str, Any], username: str, exists) -> None:
@@ -238,7 +252,10 @@ def rename_board(board_id: str, user: Dict[str, Any], name: str) -> None:
 
 def delete_board(board_id: str, user: Dict[str, Any]) -> None:
     owner_team(_team_of("boards", board_id), user)
-    db().execute("DELETE FROM boards WHERE id = ?", [board_id])
+    with _lock:
+        _purge_cards("board_id = ?", [board_id])
+        db().execute("DELETE FROM lists WHERE board_id = ?", [board_id])
+        db().execute("DELETE FROM boards WHERE id = ?", [board_id])
 
 
 def board_detail(board_id: str, user: Dict[str, Any]) -> Dict[str, Any]:
@@ -282,6 +299,7 @@ def delete_list(list_id: str, user: Dict[str, Any]) -> None:
     authorize("lists", list_id, user)
     board_id = _one("SELECT board_id FROM lists WHERE id = ?", [list_id])["board_id"]
     with _lock:
+        _purge_cards("list_id = ?", [list_id])
         db().execute("DELETE FROM lists WHERE id = ?", [list_id])
         _renumber("lists", "board_id", board_id)
 
@@ -311,7 +329,7 @@ def create_card(list_id: str, user: Dict[str, Any], title: str) -> Dict[str, Any
         raise HTTPException(400, MSG["limit"])
     card_id = _uid()
     db().execute(
-        "INSERT INTO cards (id, list_id, board_id, title, position, created_by) VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO cards (id, list_id, board_id, title, description, labels, position, created_by) VALUES (?, ?, ?, ?, '', '[]', ?, ?)",
         [card_id, list_id, lst["board_id"], title, count, user["username"]],
     )
     return {"id": card_id}
@@ -386,7 +404,7 @@ def delete_card(card_id: str, user: Dict[str, Any]) -> None:
     authorize("cards", card_id, user)
     card = _one("SELECT list_id FROM cards WHERE id = ?", [card_id])
     with _lock:
-        db().execute("DELETE FROM cards WHERE id = ?", [card_id])
+        _purge_cards("id = ?", [card_id])
         _renumber("cards", "list_id", card["list_id"])
 
 
@@ -410,7 +428,7 @@ def move_card(card_id: str, user: Dict[str, Any], list_id: str, index: int) -> N
 # ── Comentarios ────────────────────────────────────────────────────────
 def list_comments(card_id: str, user: Dict[str, Any]) -> List[Dict[str, Any]]:
     authorize("cards", card_id, user)
-    return _all("SELECT id, author, body, created_at FROM comments WHERE card_id = ? ORDER BY created_at, rowid", [card_id])
+    return _all(f"SELECT id, author, body, created_at FROM comments WHERE card_id = ? ORDER BY created_at, {db().row_tiebreak}", [card_id])
 
 
 def add_comment(card_id: str, user: Dict[str, Any], body: str) -> Dict[str, Any]:
