@@ -8,6 +8,7 @@
 
   let required: boolean | null = null;
   let configured = true;
+  let detail = '';
   let failed = false;
   let verified = false;
 
@@ -16,6 +17,7 @@
       const data = await (await fetch(authUrl('status'))).json();
       required = data.enabled;
       configured = data.configured;
+      detail = data.error ?? '';
     } catch {
       failed = true;
     }
@@ -42,5 +44,5 @@
 {:else if $session && verified}
   {#key $session.user.username}<App />{/key}
 {:else if !$session}
-  <LoginPage {configured} />
+  <LoginPage {configured} {detail} />
 {/if}

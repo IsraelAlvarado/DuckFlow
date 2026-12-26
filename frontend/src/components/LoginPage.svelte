@@ -5,6 +5,7 @@
   import { t } from '../state/i18n';
 
   export let configured = true;
+  export let detail = '';
   export let offline = false;
 
   const dispatch = createEventDispatcher();
@@ -41,7 +42,7 @@
       <div class="login-alert" role="alert">{$t('auth.offline')}</div>
       <button type="button" class="login-btn" on:click={() => dispatch('retry')}>{$t('auth.retry')}</button>
     {:else}
-      {#if !configured}<div class="login-alert" role="alert">{$t('auth.notConfigured')}</div>{/if}
+      {#if !configured}<div class="login-alert" role="alert">{detail || $t('auth.notConfigured')}</div>{/if}
       <label class="login-field">
         <span>{$t('auth.username')}</span>
         <input type="text" autocomplete="username" autocapitalize="none" spellcheck="false" bind:value={username} required />

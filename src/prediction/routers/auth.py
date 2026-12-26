@@ -48,7 +48,7 @@ class Active(BaseModel):
 @router.get("/status")
 async def status():
     enabled = auth.enabled()
-    return {"enabled": enabled, "configured": (not enabled) or auth.count_users() > 0, "roles": CONFIG["roles"]}
+    return {"enabled": enabled, "configured": (not enabled) or auth.count_users() > 0, "error": auth.bootstrap_error, "roles": CONFIG["roles"]}
 
 
 @router.post("/login")
@@ -56,7 +56,7 @@ async def login(body: Login, request: Request):
     if not auth.enabled():
         raise HTTPException(400, CONFIG["messages"]["disabled"])
     if auth.count_users() == 0:
-        raise HTTPException(503, CONFIG["messages"]["not_configured"])
+        raise HTTPException(503, auth.bootstrap_error or CONFIG["messages"]["not_configured"])
     return await run_in_threadpool(auth.login, body.username, body.password, auth.client_ip(request))
 
 

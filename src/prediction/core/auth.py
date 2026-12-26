@@ -29,6 +29,7 @@ CONFIG = OPTIONS["auth"]
 _USERNAME = re.compile(CONFIG["username_pattern"])
 _lock = threading.Lock()
 _con: Optional[sqlite3.Connection] = None
+bootstrap_error = ""
 _attempts: Dict[Tuple[str, str], Deque[float]] = defaultdict(deque)
 
 
@@ -157,7 +158,14 @@ def bootstrap() -> Optional[str]:
     username, password = os.getenv("ADMIN_USERNAME", ""), os.getenv("ADMIN_PASSWORD", "")
     if not (username and password):
         return None
-    create_user(username, password, "admin")
+    global bootstrap_error
+    try:
+        create_user(username, password, "admin")
+    except HTTPException as exc:
+        bootstrap_error = f"ADMIN_USERNAME/ADMIN_PASSWORD: {exc.detail}"
+        print(f"[auth] No se creó el administrador inicial. {bootstrap_error}")
+        return None
+    bootstrap_error = ""
     return _normalize(username)
 
 
