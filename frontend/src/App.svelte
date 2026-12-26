@@ -19,6 +19,7 @@
   import Chart from './components/Chart.svelte';
   import type { EChartsOption } from 'echarts';
 
+  export let onHome: (() => void) | null = null;
   const API = import.meta.env.VITE_API_URL || '/api';
 
   interface Dataset {
@@ -481,6 +482,7 @@
       <button class="menu-btn" on:click={toggleSidebar} aria-label={$t('app.menu')} aria-expanded={!$settings.sidebarCollapsed} title={$t('app.menu')}>
         <span></span><span></span><span></span>
       </button>
+      {#if onHome}<button class="export-btn home-btn" on:click={onHome}>{$t('app.home')}</button>{/if}
       <div class="tab-list">
         {#each tabIds as id}
           <button class="tab-btn" class:tab-active={activeTab === id}
@@ -766,6 +768,7 @@
     flex-shrink: 0;
   }
 
+  .home-btn { flex-shrink: 0; }
   .menu-btn {
     display: flex;
     flex-direction: column;

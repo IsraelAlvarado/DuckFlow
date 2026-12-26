@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import App from './App.svelte';
+  import Workspace from './Workspace.svelte';
   import LoginPage from './components/LoginPage.svelte';
-  import { API, authUrl, installNetwork, session } from './state/auth';
+  import { authRequired, authUrl, installNetwork, session } from './state/auth';
 
   installNetwork();
 
@@ -16,6 +16,7 @@
     try {
       const data = await (await fetch(authUrl('status'))).json();
       required = data.enabled;
+      authRequired.set(data.enabled);
       configured = data.configured;
       detail = data.error ?? '';
     } catch {
@@ -40,9 +41,9 @@
 {:else if required === null}
   <div class="login-wait" aria-busy="true"></div>
 {:else if !required}
-  <App />
+  <Workspace />
 {:else if $session && verified}
-  {#key $session.user.username}<App />{/key}
+  {#key $session.user.username}<Workspace />{/key}
 {:else if !$session}
   <LoginPage {configured} {detail} />
 {/if}

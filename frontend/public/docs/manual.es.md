@@ -15,6 +15,8 @@ Este manual explica cada pestaña de la aplicación en el orden en que normalmen
 
 **Inicio de sesión.** Al abrir DuckFlow se pide usuario y contraseña. Cada persona ve únicamente sus propios datasets y modelos. En el engranaje, **Cuenta y usuarios** permite cambiar la contraseña y cerrar sesión. Los administradores también crean, desactivan, eliminan y restablecen la contraseña de otras cuentas. Las pestañas SQL y Código solo están disponibles para administradores. Las cuentas las crea únicamente el administrador.
 
+**Sala de módulos y Equipos.** Después de iniciar sesión se abre la sala de módulos, con **Data Analyzer** y **Equipos**. El botón **Inicio** de cada módulo vuelve a la sala. En Equipos creas un equipo, agregas miembros por su nombre de usuario y creas tableros. Cada tablero tiene listas con tarjetas: arrastra las tarjetas entre listas (en el celular, cámbialas de lista desde la tarjeta), asigna responsable y fecha límite, marca etiquetas de color y comenta. Solo el propietario del equipo gestiona miembros y puede eliminar el equipo o sus tableros. Equipos requiere que el inicio de sesión esté activo.
+
 ## 2. Interfaz y primeros pasos
 
 La pantalla tiene tres zonas: el panel lateral para cargar y elegir datasets, la barra superior con las pestañas de trabajo, y el área central donde se muestra cada herramienta.

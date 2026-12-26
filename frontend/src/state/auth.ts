@@ -26,7 +26,13 @@ session.subscribe((value) => {
   }
 });
 
-export const logout = (): void => session.set(null);
+export const MODULE_KEY = 'duckflow.module';
+export const authRequired = writable<boolean>(true);
+
+export const logout = (): void => {
+  sessionStorage.removeItem(MODULE_KEY);
+  session.set(null);
+};
 
 export const authUrl = (path: string): string => `${API}/api/v1/auth/${path}`;
 

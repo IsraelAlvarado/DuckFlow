@@ -167,6 +167,32 @@ auth:
     last_admin: No puedes desactivar ni eliminar tu propia cuenta ni al último administrador.
     wrong_current: La contraseña actual es incorrecta.
 
+teams:
+  creators: any
+  poll_seconds: 10
+  user_search_limit: 20
+  default_lists: [Por hacer, En curso, Hecho]
+  label_colors:
+    green: "#16a34a"
+    yellow: "#ca8a04"
+    orange: "#ea580c"
+    red: "#dc2626"
+    purple: "#9333ea"
+    blue: "#2563eb"
+  limits: {name: 80, title: 200, description: 5000, comment: 2000, teams_per_user: 20, members_per_team: 100, boards_per_team: 50, lists_per_board: 30, cards_per_list: 500}
+  messages:
+    required: El texto es obligatorio.
+    too_long: "El texto supera el máximo de {max} caracteres."
+    not_found: No encontrado.
+    owner_only: Solo el propietario del equipo puede hacer esto.
+    creators_only: Solo los administradores pueden crear equipos.
+    owner_stays: El propietario no puede salir del equipo.
+    user_not_found: No existe un usuario activo con ese nombre.
+    limit: Se alcanzó el límite permitido.
+    assignee_not_member: La persona asignada debe ser miembro del equipo.
+    bad_date: La fecha debe tener el formato AAAA-MM-DD.
+    auth_required: Los equipos requieren que el inicio de sesión esté activo.
+
 code:
   dataset_var: df
   result_var: resultado
@@ -248,6 +274,9 @@ ui:
     - {id: en, label: English}
   pull_to_refresh:
     threshold: 90
+  modules:
+    - {id: analyzer}
+    - {id: teams}
   manual:
     path: /docs/manual.{lang}.md
     fallback_language: es
