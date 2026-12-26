@@ -1,6 +1,6 @@
 # Manual de usuario de DuckFlow
 
-Actualizado: 25 dic 2026
+Actualizado: 26 dic 2026
 
 DuckFlow es una aplicación web para analizar datos de principio a fin: cargarlos, explorarlos, limpiarlos, transformarlos, entrenar modelos de aprendizaje automático y presentar resultados en tableros, sin escribir código.
 
@@ -11,11 +11,14 @@ Este manual explica cada pestaña de la aplicación en el orden en que normalmen
 - **Para quién:** analistas, estudiantes y equipos que trabajan con tablas de datos.
 - **Qué se necesita:** un navegador actual en computadora o celular. No hay que instalar nada.
 - **Idioma y tema:** español e inglés, con tema claro, oscuro o automático (sección 9).
-- **Flujo recomendado:** Cargar, Análisis, Limpiar, Transformar, Combinar, Entrenar, Modelos, Dashboard, Exportar o imprimir.
+- **Módulos:** Data Analyzer, para analizar datos, y Equipos, para organizar el trabajo en tableros (sección 10).
+- **Flujo recomendado en Data Analyzer:** Cargar, Análisis, Limpiar, Transformar, Combinar, Entrenar, Modelos, Dashboard, Exportar o imprimir.
 
-**Inicio de sesión.** Al abrir DuckFlow se pide usuario y contraseña. Cada persona ve únicamente sus propios datasets y modelos. En el engranaje, **Cuenta y usuarios** permite cambiar la contraseña y cerrar sesión. Los administradores también crean, desactivan, eliminan y restablecen la contraseña de otras cuentas. Las pestañas SQL y Código solo están disponibles para administradores. Las cuentas las crea únicamente el administrador y cada una requiere un correo electrónico válido y único. En **Cuenta y usuarios** puedes cambiar tu correo, activar o desactivar los avisos por correo y, si el servidor tiene el correo configurado, enviarte un correo de prueba. Cuando alguien te asigna una tarjeta en Equipos, recibes un aviso por correo.
+**Inicio de sesión.** Al abrir DuckFlow se pide usuario y contraseña. La sesión dura 12 horas y tras 5 intentos fallidos se bloquea el acceso unos minutos. Cada persona ve únicamente sus propios datasets y modelos. Las cuentas las crea el administrador y cada una requiere un correo electrónico válido y único.
 
-**Sala de módulos y Equipos.** Después de iniciar sesión se abre la sala de módulos, con **Data Analyzer** y **Equipos**. El botón **Inicio** de cada módulo vuelve a la sala. En Equipos creas un equipo, agregas miembros por su nombre de usuario y creas tableros. Cada tablero tiene listas con tarjetas: arrastra las tarjetas entre listas (en el celular, cámbialas de lista desde la tarjeta), asigna responsable y fecha límite, marca etiquetas de color y comenta. Solo el propietario del equipo gestiona miembros y puede eliminar el equipo o sus tableros. Equipos requiere que el inicio de sesión esté activo.
+En el engranaje, **Cuenta y usuarios** permite cambiar la contraseña, cambiar el correo, activar o desactivar los avisos por correo, enviarte un correo de prueba (si el servidor tiene correo configurado) y cerrar sesión. Los administradores también crean, desactivan, eliminan y restablecen la contraseña de otras cuentas. Las pestañas SQL y Código solo están disponibles para administradores.
+
+**Sala de módulos.** Después de iniciar sesión se abre la sala, con una tarjeta por módulo. El botón **Inicio** de cada módulo vuelve a la sala, y al recargar la página sigues en el módulo donde estabas.
 
 ## 2. Interfaz y primeros pasos
 
@@ -27,9 +30,10 @@ La pantalla tiene tres zonas: el panel lateral para cargar y elegir datasets, la
 | Pestañas | Análisis, Limpiar, Transformar, Combinar, Entrenar, Agrupar, Modelos, Dashboard, Gráficas, Kaggle y SQL. |
 | Datos del dataset | Nombre, número de filas y de columnas del dataset activo. |
 | Imprimir y Exportar | Imprimir el análisis, exportar el análisis completo o convertir el dataset a otro formato. |
-| Engranaje | Menú de ajustes: tema, idioma y modelo de IA. |
+| Inicio | Vuelve a la sala de módulos. |
+| Engranaje | Menú de ajustes: tema, idioma, modelo de IA, Info y Cuenta y usuarios. |
 
-En el celular el panel lateral se abre como un cajón con el botón de menú, y las pestañas se desplazan horizontalmente.
+El botón de tres rayas de la barra superior contrae y expande el panel lateral; en escritorio la preferencia se recuerda. En el celular el panel se abre como un cajón y las pestañas se desplazan horizontalmente. En pantallas táctiles, deslizar hacia abajo desde el borde superior de la pantalla recarga la página.
 
 **Primer uso en tres pasos**
 
@@ -51,7 +55,7 @@ DuckFlow acepta datos desde archivos, comprimidos, direcciones web, Kaggle y bas
 
 **Kaggle.** La pestaña Kaggle permite buscar datasets públicos y descargarlos. Requiere que el administrador haya configurado las credenciales de Kaggle en el servidor.
 
-**SQL.** La pestaña SQL conecta a un gestor de base de datos (TiDB, MySQL o MariaDB), muestra sus tablas y permite ejecutar consultas cuyo resultado se carga como dataset. Pide una clave de acceso configurada por el administrador.
+**SQL.** La pestaña SQL conecta a un gestor de base de datos (TiDB, MySQL o MariaDB), muestra sus tablas y permite ejecutar consultas cuyo resultado se carga como dataset. Pide una clave de acceso configurada por el administrador. Sobre el editor hay un asistente de IA: describe lo que necesitas y **Sugerir con IA** escribe la consulta en el editor; si una consulta falla, **Corregir error con IA** propone la versión corregida. El asistente solo recibe los nombres y tipos de tablas y columnas, no los datos, y nunca ejecuta nada: revisas la consulta y pulsas Ejecutar.
 
 Al cargar un CSV, la aplicación detecta automáticamente el separador, la codificación y si la primera fila es la cabecera, y lo informa en una nota de lectura.
 
@@ -146,10 +150,42 @@ La comparación muestra métricas de cada modelo: Accuracy, F1, Precision, Recal
 | Tema | Sistema, claro u oscuro |
 | Idioma | Español o inglés |
 | Modelo de IA | Lista de modelos que ofrece el proveedor |
+| Info | Abre este manual |
+| Cuenta y usuarios | Contraseña, correo, avisos, administración de usuarios y cierre de sesión |
 
-Los ajustes se guardan en el navegador de cada persona.
+Tema, idioma y modelo se guardan en el navegador de cada persona.
 
-## 10. Problemas frecuentes
+## 10. Equipos
+
+El módulo **Equipos** organiza el trabajo en tableros tipo kanban. Requiere que el inicio de sesión esté activo.
+
+- **Equipos.** Creas un equipo y agregas miembros por su nombre de usuario. Quien lo crea es el propietario: solo él, o un administrador, gestiona miembros y puede eliminar el equipo o sus tableros. Cualquier miembro puede salir del equipo.
+- **Tableros.** Cada equipo tiene tableros, que nacen con las listas Por hacer, En curso y Hecho. Puedes agregar, renombrar, eliminar y reordenar listas con las flechas.
+- **Tarjetas.** Escribe el título en el campo de la lista y pulsa Enter. Arrastra las tarjetas entre listas y posiciones; en el celular, cámbialas de lista desde la propia tarjeta.
+- **Detalle de la tarjeta.** Título, descripción, responsable, fecha límite (se marca en rojo si ya venció), etiquetas de color y comentarios.
+- **Avisos por correo.** Cuando alguien te asigna una tarjeta recibes un correo, salvo que hayas desactivado los avisos en Cuenta y usuarios.
+- **Actualización.** El tablero se actualiza solo cada pocos segundos, mientras no tengas una tarjeta abierta.
+
+## 11. Configuración del servidor para administradores
+
+Estas variables se definen en el servicio del backend. Las claves y contraseñas nunca se escriben en el código ni en el repositorio.
+
+| Variable | Para qué sirve |
+| --- | --- |
+| ADMIN_USERNAME, ADMIN_PASSWORD, ADMIN_EMAIL | Crean el primer administrador cuando aún no hay usuarios. El correo es opcional. |
+| AUTH_SECRET | Clave larga y aleatoria con la que se firman las sesiones. |
+| AUTH_ENABLED | `false` desactiva el inicio de sesión; sin él no funciona Equipos. |
+| MAIL_PROVIDER, MAIL_API_KEY, MAIL_FROM | Envío de correo por API HTTPS (`brevo` o `resend`). Es la opción para hosts que bloquean el SMTP, como Railway en los planes Free, Trial y Hobby. |
+| SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM, SMTP_SECURITY | Envío de correo por SMTP, cuando el host lo permite. |
+| APP_URL | Enlace que se agrega a los correos. |
+| SQL_ACCESS_KEY, CODE_ACCESS_KEY | Claves adicionales para las pestañas SQL y Código. |
+| GEMINI_API_KEY, GEMINI_MODEL | Asistente de IA y modelo por defecto. |
+| KAGGLE_USERNAME, api_token_kaggle | Credenciales de Kaggle. |
+| DB_HOST, DB_PORT, DB_USERNAME, DB_PASSWORD, DB_DATABASE | Conexión a TiDB. |
+| DATA_DIR, DB_PATH, AUTH_DB_PATH, TEAMS_DB_PATH | Rutas de datasets, catálogo, usuarios y equipos. Apúntalas a un volumen persistente para no perder datos en cada despliegue. |
+| VITE_API_URL | En el frontend: dirección pública del backend, sin barra final. |
+
+## 12. Problemas frecuentes
 
 | Síntoma | Causa probable | Solución |
 | --- | --- | --- |
@@ -160,11 +196,28 @@ Los ajustes se guardan en el navegador de cada persona.
 | SQL rechaza la conexión | Clave de acceso ausente o datos de conexión incorrectos | Verifica la clave de acceso y la configuración con el administrador |
 | La URL o API no carga | Dirección privada bloqueada, respuesta demasiado grande o tiempo agotado | Usa una dirección pública y verifica que devuelva CSV o JSON |
 | Un gráfico sale cortado al imprimir | Ancho de página insuficiente | Imprime en horizontal o reduce la escala en el cuadro de impresión |
+| Al iniciar sesión aparece "Demasiados intentos fallidos" | Se superaron 5 intentos en pocos minutos | Espera unos minutos; si olvidaste la contraseña, pide al administrador que la restablezca |
+| La app vuelve a la pantalla de inicio de sesión | La sesión venció (12 horas) o se cambió la contraseña | Inicia sesión de nuevo |
+| El correo de prueba falla con "Network is unreachable" | El host bloquea el SMTP saliente | Usa MAIL_PROVIDER=brevo o resend con una clave de API |
+| El correo de prueba falla con "sender not verified" | El remitente no está verificado en el proveedor | Verifica en el proveedor el correo definido en MAIL_FROM |
+| Las pestañas SQL y Código no aparecen o rechazan la petición | Tu cuenta no es administrador | Pide al administrador que cambie tu rol |
 
-## 11. Glosario
+## 13. Glosario
 
 | Término | Definición |
 | --- | --- |
+| Analista | Rol de usuario sin acceso a las pestañas SQL y Código ni a la administración de usuarios. |
+| API key (clave de API) | Clave secreta con la que un servicio externo, como Gemini, Kaggle o Brevo, identifica a la aplicación. |
+| Etiqueta | Marca de color que se agrega a una tarjeta para clasificarla. |
+| Kanban | Método visual que organiza el trabajo en columnas, como Por hacer, En curso y Hecho. |
+| Lista | Columna de un tablero que agrupa tarjetas. |
+| Módulo | Parte independiente de DuckFlow, como Data Analyzer o Equipos. |
+| Propietario | Persona que creó un equipo y lo administra. |
+| Rol | Nivel de permisos de un usuario: administrador o analista. |
+| Sesión | Periodo durante el cual la cuenta permanece iniciada, 12 horas por defecto. |
+| SMTP | Protocolo estándar para enviar correo. Algunos servidores en la nube lo bloquean. |
+| Tablero | Conjunto de listas y tarjetas de un equipo. |
+| Tarjeta | Tarea o elemento de trabajo dentro de una lista. |
 | Accuracy | Proporción de predicciones correctas en clasificación. |
 | API | Servicio web que entrega datos a otros programas, normalmente en formato JSON. |
 | Asimetría (skewness) | Medida de cuánto se inclina una distribución hacia un lado. Cero indica simetría. |
