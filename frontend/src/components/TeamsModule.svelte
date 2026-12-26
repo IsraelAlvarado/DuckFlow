@@ -1,5 +1,6 @@
 <script lang="ts">
   import './styles/TeamsModule.css';
+  import './styles/TeamsSchedule.css';
   import { onMount } from 'svelte';
   import SettingsMenu from './SettingsMenu.svelte';
   import TeamView from './TeamView.svelte';

@@ -10,6 +10,7 @@ import os
 import sqlite3
 import threading
 import uuid
+from datetime import date
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -44,6 +45,7 @@ CREATE TABLE IF NOT EXISTS cards (
     id TEXT PRIMARY KEY, list_id TEXT NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
     board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
     title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', assignee TEXT NOT NULL DEFAULT '',
+    start_date TEXT NOT NULL DEFAULT '', progress INTEGER NOT NULL DEFAULT 0,
     due_date TEXT NOT NULL DEFAULT '', labels TEXT NOT NULL DEFAULT '[]', position INTEGER NOT NULL,
     created_by TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -64,7 +66,15 @@ def db() -> sqlite3.Connection:
         _con = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         _con.execute("PRAGMA foreign_keys = ON")
         _con.executescript(SCHEMA)
+        _migrate(_con)
     return _con
+
+
+def _migrate(con: sqlite3.Connection) -> None:
+    columns = {row[1] for row in con.execute("PRAGMA table_info(cards)")}
+    for name, ddl in (("start_date", "TEXT NOT NULL DEFAULT ''"), ("progress", "INTEGER NOT NULL DEFAULT 0")):
+        if name not in columns:
+            con.execute(f"ALTER TABLE cards ADD COLUMN {name} {ddl}")
 
 
 def _all(sql: str, args: List[Any] = ()) -> List[Dict[str, Any]]:
@@ -237,7 +247,7 @@ def board_detail(board_id: str, user: Dict[str, Any]) -> Dict[str, Any]:
     lists = _all("SELECT id, name, position FROM lists WHERE board_id = ? ORDER BY position", [board_id])
     cards = _all(
         """
-        SELECT c.id, c.list_id, c.title, c.description, c.assignee, c.due_date, c.labels, c.position,
+        SELECT c.id, c.list_id, c.title, c.description, c.assignee, c.start_date, c.due_date, c.progress, c.labels, c.position,
                (SELECT COUNT(*) FROM comments m WHERE m.card_id = c.id) AS comment_count
         FROM cards c WHERE c.board_id = ? ORDER BY c.position
         """,
@@ -314,6 +324,16 @@ def card_detail(card_id: str, user: Dict[str, Any]) -> Dict[str, Any]:
     return card
 
 
+def _iso_date(value: Any) -> str:
+    text = str(value or "").strip()
+    if text:
+        try:
+            date.fromisoformat(text)
+        except ValueError:
+            raise HTTPException(400, MSG["bad_date"])
+    return text
+
+
 def update_card(card_id: str, user: Dict[str, Any], fields: Dict[str, Any]) -> None:
     team_id = authorize("cards", card_id, user)
     updates: Dict[str, Any] = {}
@@ -329,15 +349,24 @@ def update_card(card_id: str, user: Dict[str, Any], fields: Dict[str, Any]) -> N
         updates["assignee"] = assignee
         previous = _one("SELECT assignee FROM cards WHERE id = ?", [card_id])["assignee"]
         notify_assignee = assignee if assignee and assignee != previous else ""
+    if "start_date" in fields:
+        updates["start_date"] = _iso_date(fields["start_date"])
     if "due_date" in fields:
-        due = str(fields["due_date"] or "").strip()
-        if due:
-            try:
-                from datetime import date
-                date.fromisoformat(due)
-            except ValueError:
-                raise HTTPException(400, MSG["bad_date"])
-        updates["due_date"] = due
+        updates["due_date"] = _iso_date(fields["due_date"])
+    if "progress" in fields:
+        try:
+            progress = int(fields["progress"] or 0)
+        except (TypeError, ValueError):
+            raise HTTPException(400, MSG["bad_progress"])
+        if not 0 <= progress <= 100:
+            raise HTTPException(400, MSG["bad_progress"])
+        updates["progress"] = progress
+    if "start_date" in updates or "due_date" in updates:
+        current = _one("SELECT start_date, due_date FROM cards WHERE id = ?", [card_id])
+        start = updates.get("start_date", current["start_date"])
+        due = updates.get("due_date", current["due_date"])
+        if start and due and start > due:
+            raise HTTPException(400, MSG["bad_range"])
     if "labels" in fields:
         labels = [l for l in dict.fromkeys(fields["labels"] or []) if l in CONFIG["label_colors"]]
         updates["labels"] = json.dumps(labels)

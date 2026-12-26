@@ -162,7 +162,10 @@ El módulo **Equipos** organiza el trabajo en tableros tipo kanban. Requiere que
 - **Equipos.** Creas un equipo y agregas miembros por su nombre de usuario. Quien lo crea es el propietario: solo él, o un administrador, gestiona miembros y puede eliminar el equipo o sus tableros. Cualquier miembro puede salir del equipo.
 - **Tableros.** Cada equipo tiene tableros, que nacen con las listas Por hacer, En curso y Hecho. Puedes agregar, renombrar, eliminar y reordenar listas con las flechas.
 - **Tarjetas.** Escribe el título en el campo de la lista y pulsa Enter. Arrastra las tarjetas entre listas y posiciones; en el celular, cámbialas de lista desde la propia tarjeta.
-- **Detalle de la tarjeta.** Título, descripción, responsable, fecha límite (se marca en rojo si ya venció), etiquetas de color y comentarios.
+- **Detalle de la tarjeta.** Título, descripción, responsable, fecha de inicio, fecha límite (se marca en rojo si ya venció), avance de 0 a 100, etiquetas de color y comentarios.
+- **Vistas del tablero.** Sobre el tablero hay tres pestañas: **Tablero** (kanban), **Cronograma** y **Gantt**.
+- **Cronograma.** Lista las actividades con fechas agrupadas por mes de inicio, con responsable, lista, fechas, duración y avance. Se filtra por responsable y lista, se pueden ocultar las completadas y un resumen cuenta las actividades atrasadas, en curso, próximas y completadas. Las tarjetas sin fechas aparecen aparte. Al tocar una actividad se abre su tarjeta.
+- **Diagrama de Gantt.** Muestra cada actividad como una barra en una línea de tiempo, con una línea roja en el día de hoy y el avance en tono más oscuro. La escala se cambia entre día, semana y mes. Arrastra una barra para moverla de fecha, arrastra su borde derecho para cambiar la duración, o tócala sin arrastrar para abrir la tarjeta. En el celular la línea de tiempo se desplaza horizontalmente.
 - **Avisos por correo.** Cuando alguien te asigna una tarjeta recibes un correo, salvo que hayas desactivado los avisos en Cuenta y usuarios.
 - **Actualización.** El tablero se actualiza solo cada pocos segundos, mientras no tengas una tarjeta abierta.
 
@@ -209,6 +212,7 @@ Estas variables se definen en el servicio del backend. Las claves y contraseñas
 | Analista | Rol de usuario sin acceso a las pestañas SQL y Código ni a la administración de usuarios. |
 | API key (clave de API) | Clave secreta con la que un servicio externo, como Gemini, Kaggle o Brevo, identifica a la aplicación. |
 | Etiqueta | Marca de color que se agrega a una tarjeta para clasificarla. |
+| Gantt | Diagrama de barras sobre una línea de tiempo que muestra cuándo empieza y termina cada actividad. |
 | Kanban | Método visual que organiza el trabajo en columnas, como Por hacer, En curso y Hecho. |
 | Lista | Columna de un tablero que agrupa tarjetas. |
 | Módulo | Parte independiente de DuckFlow, como Data Analyzer o Equipos. |

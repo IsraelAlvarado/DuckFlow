@@ -209,6 +209,19 @@ teams:
   poll_seconds: 10
   user_search_limit: 20
   default_lists: [Por hacer, En curso, Hecho]
+  schedule:
+    default_view: board
+    views: [board, schedule, gantt]
+    progress_step: 10
+    default_scale: week
+    scales:
+      day: {px_per_day: 36, tick_days: 1}
+      week: {px_per_day: 16, tick_days: 7}
+      month: {px_per_day: 5, tick_days: 30}
+    padding_days: 7
+    row_height: 36
+    label_width: 220
+    min_bar_days: 1
   label_colors:
     green: "#16a34a"
     yellow: "#ca8a04"
@@ -228,6 +241,8 @@ teams:
     limit: Se alcanzó el límite permitido.
     assignee_not_member: La persona asignada debe ser miembro del equipo.
     bad_date: La fecha debe tener el formato AAAA-MM-DD.
+    bad_range: La fecha de inicio no puede ser posterior a la fecha límite.
+    bad_progress: El avance debe ser un entero entre 0 y 100.
     auth_required: Los equipos requieren que el inicio de sesión esté activo.
 
 code:

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
   import CardDialog from './CardDialog.svelte';
+  import ScheduleView from './ScheduleView.svelte';
+  import GanttView from './GanttView.svelte';
   import { teamsApi, type Board, type TeamConfig } from '../state/teams';
   import { t } from '../state/i18n';
 
@@ -14,6 +16,7 @@
   let newList = '';
   let drafts: Record<string, string> = {};
   let openCard = '';
+  let view = config.schedule.default_view;
   let dragCard = '';
   let target: { listId: string; index: number } | null = null;
   let timer: ReturnType<typeof setInterval>;
@@ -87,6 +90,18 @@
 {#if error}<div class="tm-alert" role="alert">{error}</div>{/if}
 
 {#if board}
+  <div class="tm-seg tm-views" role="tablist" aria-label={$t('teams.views')}>
+    {#each config.schedule.views as key}
+      <button class="tm-btn" class:tm-primary={view === key} role="tab" aria-selected={view === key} on:click={() => (view = key)}>{$t(`teams.view.${key}`)}</button>
+    {/each}
+  </div>
+{/if}
+
+{#if board && view === 'schedule'}
+  <ScheduleView {board} on:open={(e) => (openCard = e.detail)} />
+{:else if board && view === 'gantt'}
+  <GanttView {board} {config} on:open={(e) => (openCard = e.detail)} on:changed={load} on:error={(e) => (error = e.detail)} />
+{:else if board}
   <div class="tm-lists">
     {#each board.lists as list, listIndex (list.id)}
       <section class="tm-list" class:tm-over={target?.listId === list.id} on:dragover={(e) => onListOver(e, list.id, list.cards.length)} on:drop|preventDefault={drop} aria-label={list.name}>

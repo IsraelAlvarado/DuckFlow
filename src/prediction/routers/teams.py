@@ -54,7 +54,7 @@ class Comment(BaseModel):
 
 @router.get("/config")
 def config(user: User = Depends(user_dep)):
-    return {k: teams.CONFIG[k] for k in ("label_colors", "poll_seconds", "limits", "creators")}
+    return {k: teams.CONFIG[k] for k in ("label_colors", "poll_seconds", "limits", "creators", "schedule")}
 
 
 @router.get("/users")

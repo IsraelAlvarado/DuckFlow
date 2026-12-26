@@ -13,7 +13,7 @@ export async function teamsApi<T = any>(path: string, method = 'GET', body?: obj
 
 export interface Card {
   id: string; list_id: string; title: string; description: string; assignee: string;
-  due_date: string; labels: string[]; position: number; comment_count: number;
+  start_date: string; due_date: string; progress: number; labels: string[]; position: number; comment_count: number;
 }
 export interface BoardList { id: string; name: string; position: number; cards: Card[]; }
 export interface Board {
@@ -21,5 +21,10 @@ export interface Board {
 }
 export interface TeamConfig {
   label_colors: Record<string, string>; poll_seconds: number; creators: string;
-  limits: Record<string, number>;
+  limits: Record<string, number>; schedule: ScheduleConfig;
+}
+export interface ScheduleConfig {
+  default_view: string; views: string[]; progress_step: number; default_scale: string;
+  scales: Record<string, { px_per_day: number; tick_days: number }>;
+  padding_days: number; row_height: number; label_width: number; min_bar_days: number;
 }

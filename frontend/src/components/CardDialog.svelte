@@ -79,8 +79,15 @@
               <option value="">{$t('teams.unassigned')}</option>
               {#each board.members as member}<option value={member}>{member}</option>{/each}
             </select></label>
+          <label class="tm-field"><span>{$t('teams.startDate')}</span>
+            <input class="tm-input" type="date" max={card.due_date || undefined} bind:value={card.start_date} on:change={() => save({ start_date: card?.start_date })} /></label>
+        </div>
+
+        <div class="tm-two">
           <label class="tm-field"><span>{$t('teams.dueDate')}</span>
-            <input class="tm-input" type="date" bind:value={card.due_date} on:change={() => save({ due_date: card?.due_date })} /></label>
+            <input class="tm-input" type="date" min={card.start_date || undefined} bind:value={card.due_date} on:change={() => save({ due_date: card?.due_date })} /></label>
+          <label class="tm-field"><span>{$t('teams.progress')}: {card.progress}%</span>
+            <input class="tm-range" type="range" min="0" max="100" step={config.schedule.progress_step} bind:value={card.progress} on:change={() => save({ progress: Number(card?.progress) })} /></label>
         </div>
 
         <label class="tm-field"><span>{$t('teams.list')}</span>
