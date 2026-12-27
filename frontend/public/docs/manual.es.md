@@ -11,7 +11,7 @@ Este manual explica cada pestaña de la aplicación en el orden en que normalmen
 - **Para quién:** analistas, estudiantes y equipos que trabajan con tablas de datos.
 - **Qué se necesita:** un navegador actual en computadora o celular. No hay que instalar nada.
 - **Idioma y tema:** español e inglés, con tema claro, oscuro o automático (sección 9).
-- **Módulos:** Data Analyzer, para analizar datos, y Equipos, para organizar el trabajo en tableros (sección 10). Recepción registra la materia prima que llega e imprime etiquetas (sección 11). Laboratorio, Procesos primarios y Valor agregado están en construcción y por ahora solo muestran una pantalla vacía.
+- **Módulos:** Data Analyzer, para analizar datos, y Equipos, para organizar el trabajo en tableros (sección 10). Recepción registra la materia prima que llega e imprime etiquetas (sección 11). Laboratorio registra los análisis de las muestras y su trazabilidad (sección 12). Procesos primarios y Valor agregado están en construcción y por ahora solo muestran una pantalla vacía.
 - **Flujo recomendado en Data Analyzer:** Cargar, Análisis, Limpiar, Transformar, Combinar, Entrenar, Modelos, Dashboard, Exportar o imprimir.
 
 **Inicio de sesión.** Al abrir ADIAN se pide usuario y contraseña. La sesión dura 12 horas y tras 5 intentos fallidos se bloquea el acceso unos minutos. Cada persona ve únicamente sus propios datasets y modelos. Las cuentas las crea el administrador y cada una requiere un correo electrónico válido y único.
@@ -181,7 +181,22 @@ El módulo **Recepción** registra la materia prima que llega a planta e imprime
 - **Etiquetas.** **Guardar e imprimir etiquetas** guarda la recepción y abre el cuadro de impresión; el botón **Etiquetas** de cada fila reimprime. Cada etiqueta lleva el lote, el contenedor (por ejemplo Bin 2/6), materia prima, procedencia, estación o piscina, peso, fecha y hora de llegada y un código QR con el lote y el número de contenedor. El selector **Etiquetas** permite imprimir una por contenedor o una sola por recepción.
 - **Tamaño de la etiqueta.** Por defecto 100 x 60 mm. En el cuadro de impresión elige tu impresora de etiquetas, sin márgenes y a escala 100 %. El tamaño se cambia en la configuración del servidor (`reception.label`).
 
-## 12. Configuración del servidor para administradores
+## 12. Laboratorio
+
+El módulo **Laboratorio** registra los análisis de las muestras que Recepción y Procesos primarios envían a cada área, y conserva la trazabilidad de cada una.
+
+- **Envío de muestras.** En Recepción, cada fila tiene el selector **Enviar muestra a laboratorio**: elige el método y se crea la muestra con el lote y los datos de la recepción. También se pueden registrar muestras desde la pestaña de cada método, indicando el área de origen (Recepción o Procesos primarios) y el lote. Cada muestra recibe un código con el prefijo del método, la fecha y un consecutivo.
+- **Pestañas.** Una por método, con el número de muestras pendientes.
+- **Organoléptico.** Incluye los datos de la recepción más calidad del producto, olor, sabor y color; peso y unidades de la muestra, de donde se calcula la talla (unidades por libra); uniformidad; pruebas de choque de temperatura y de resistencia; defectos encontrados, con su total en unidades y en porcentaje; y la certificación con la que llega y si aún la mantiene.
+- **Kjeldahl.** Recibe muestras pequeñas de Procesos primarios. Mide el metabisulfito residual y compara con el límite según el tipo de producto: en producto orgánico no debe haber metabisulfito. También calcula la proteína a partir del nitrógeno.
+- **Microbiología.** Registra recuentos de microorganismos y presencia o ausencia de patógenos contra límites de referencia. Los límites son valores de ejemplo y se ajustan en la configuración según la norma aplicable.
+- **Knudsen.** Mide la sal de los productos que pasan por salmuera a partir del volumen de titulante y su normalidad, y la compara con el rango permitido.
+- **Conformidad.** Al escribir, la pantalla calcula los valores derivados y marca cada campo como conforme o no conforme frente a su límite. Al guardar, la muestra queda **Completada** con una conclusión: conforme, no conforme o incompleta.
+- **Trazabilidad.** Cada muestra guarda su historial: quién la registró, cuándo y cada vez que se registró o modificó el resultado.
+- **Eliminar.** Solo los administradores pueden eliminar muestras.
+- **Configuración.** Métodos, campos, límites, tallas, defectos y formato del código se ajustan en la sección `laboratory` de la configuración del servidor.
+
+## 13. Configuración del servidor para administradores
 
 Estas variables se definen en el servicio del backend. Las claves y contraseñas nunca se escriben en el código ni en el repositorio.
 
@@ -199,6 +214,7 @@ Estas variables se definen en el servicio del backend. Las claves y contraseñas
 | MAIL_PROVIDER, MAIL_API_KEY, MAIL_FROM | Envío de correo por API HTTPS (`brevo` o `resend`). Es la opción para hosts que bloquean el SMTP, como Railway en los planes Free, Trial y Hobby. |
 | SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM, SMTP_SECURITY | Envío de correo por SMTP, cuando el host lo permite. |
 | APP_URL | Enlace que se agrega a los correos. |
+| LAB_DB_PATH | Ruta del archivo SQLite de Laboratorio cuando no se usa TiDB. Con `APP_DB=tidb` las muestras se guardan en TiDB. |
 | RECEPTION_DB_PATH | Ruta del archivo SQLite de Recepción cuando no se usa TiDB. Con `APP_DB=tidb` las recepciones se guardan en TiDB. |
 | SQL_ACCESS_KEY, CODE_ACCESS_KEY | Claves adicionales para las pestañas SQL y Código. |
 | GEMINI_API_KEY, GEMINI_MODEL | Asistente de IA y modelo por defecto. |
@@ -207,7 +223,7 @@ Estas variables se definen en el servicio del backend. Las claves y contraseñas
 | DATA_DIR, DB_PATH, AUTH_DB_PATH, TEAMS_DB_PATH | Rutas de datasets, catálogo, usuarios y equipos. Apúntalas a un volumen persistente para no perder datos en cada despliegue. |
 | VITE_API_URL | En el frontend: dirección pública del backend, sin barra final. |
 
-## 13. Problemas frecuentes
+## 14. Problemas frecuentes
 
 | Síntoma | Causa probable | Solución |
 | --- | --- | --- |
@@ -224,7 +240,7 @@ Estas variables se definen en el servicio del backend. Las claves y contraseñas
 | El correo de prueba falla con "sender not verified" | El remitente no está verificado en el proveedor | Verifica en el proveedor el correo definido en MAIL_FROM |
 | Las pestañas SQL y Código no aparecen o rechazan la petición | Tu cuenta no es administrador | Pide al administrador que cambie tu rol |
 
-## 14. Glosario
+## 15. Glosario
 
 | Término | Definición |
 | --- | --- |
@@ -292,3 +308,10 @@ Estas variables se definen en el servicio del backend. Las claves y contraseñas
 | Test (prueba) | Parte de los datos reservada para evaluar el modelo, que no se usa al entrenar. |
 | Validación cruzada | Evaluación repetida con distintas partes de los datos para obtener un resultado más estable. |
 | Varianza explicada | Porcentaje de la información original que conserva un componente de PCA. |
+| Conforme | Resultado que cumple el límite o la norma establecidos para el análisis. |
+| Kjeldahl | Método de laboratorio que determina el nitrógeno, y con él la proteína, de una muestra. |
+| Knudsen | Método de titulación para medir la sal de productos en salmuera. |
+| Metabisulfito | Conservador que se aplica al camarón; se verifica su residuo en el producto. |
+| Muestra | Porción pequeña de un lote enviada a laboratorio para analizarla. |
+| Organoléptico | Análisis que evalúa el producto con los sentidos: olor, sabor, color y aspecto. |
+| Trazabilidad | Registro que permite seguir un producto o muestra desde su origen hasta su resultado. |

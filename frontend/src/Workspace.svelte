@@ -4,6 +4,7 @@
   import App from './App.svelte';
   import TeamsModule from './components/TeamsModule.svelte';
   import ReceptionModule from './components/ReceptionModule.svelte';
+  import LaboratoryModule from './components/LaboratoryModule.svelte';
   import ModulePlaceholder from './components/ModulePlaceholder.svelte';
   import SettingsMenu from './components/SettingsMenu.svelte';
   import { API, authRequired, MODULE_KEY } from './state/auth';
@@ -38,6 +39,8 @@
   <TeamsModule {ui} onHome={home} />
 {:else if current === 'reception'}
   <ReceptionModule {ui} onHome={home} />
+{:else if current === 'laboratory'}
+  <LaboratoryModule {ui} onHome={home} />
 {:else if modules.some((m) => m.id === current)}
   <ModulePlaceholder id={current} {ui} onHome={home} />
 {:else}

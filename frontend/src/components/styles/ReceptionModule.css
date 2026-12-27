@@ -28,7 +28,7 @@ textarea.rc-input { resize: vertical; }
 .rc-totals { display: flex; flex-wrap: wrap; gap: 8px; }
 .rc-chip { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #e2e8f0; color: #334155; }
 .rc-table { display: flex; flex-direction: column; }
-.rc-tr { display: grid; grid-template-columns: 1.1fr 1.1fr 1.3fr 1.4fr 1fr 1.3fr 1fr minmax(240px, auto); gap: 10px; align-items: center; padding: 8px 6px; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #334155; }
+.rc-tr { display: grid; grid-template-columns: 1.1fr 1.1fr 1.3fr 1.4fr 1fr 1.3fr 1fr minmax(420px, auto); gap: 10px; align-items: center; padding: 8px 6px; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #334155; }
 .rc-tr > span { min-width: 0; overflow-wrap: anywhere; }
 .rc-th { font-weight: 700; color: #64748b; font-size: 12px; text-transform: uppercase; }
 .rc-lot { font-weight: 700; color: #0f172a; }
@@ -40,3 +40,4 @@ textarea.rc-input { resize: vertical; }
   .rc-tr > span[data-label] { display: flex; flex-direction: column; }
   .rc-tr > span[data-label]::before { content: attr(data-label); color: #94a3b8; font-size: 11px; }
 }
+.rc-send { width: auto; padding: 6px 8px; font-size: 13px; max-width: 190px; }

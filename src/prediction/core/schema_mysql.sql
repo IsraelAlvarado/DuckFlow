@@ -125,3 +125,48 @@ CREATE TABLE IF NOT EXISTS receptions (
     UNIQUE KEY receptions_lot (lot),
     KEY receptions_received (received_at)
 );
+
+CREATE TABLE IF NOT EXISTS lab_samples (
+    id VARCHAR(32) NOT NULL,
+    code VARCHAR(40) NOT NULL,
+    method VARCHAR(30) NOT NULL,
+    source_area VARCHAR(30) NOT NULL,
+    reception_id VARCHAR(32) NULL,
+    lot VARCHAR(40) NOT NULL,
+    material VARCHAR(100) NOT NULL DEFAULT '',
+    sampled_at VARCHAR(16) NOT NULL,
+    delivered_by VARCHAR(60) NOT NULL DEFAULT '',
+    notes VARCHAR(500) NOT NULL DEFAULT '',
+    status VARCHAR(20) NOT NULL DEFAULT 'pending',
+    conclusion VARCHAR(20) NOT NULL DEFAULT '',
+    created_by VARCHAR(40) NOT NULL DEFAULT '',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY lab_samples_code (code),
+    KEY lab_samples_method (method, status),
+    KEY lab_samples_lot (lot),
+    KEY lab_samples_reception (reception_id)
+);
+
+CREATE TABLE IF NOT EXISTS lab_results (
+    sample_id VARCHAR(32) NOT NULL,
+    data MEDIUMTEXT NOT NULL,
+    computed MEDIUMTEXT NOT NULL,
+    checks MEDIUMTEXT NOT NULL,
+    analyst VARCHAR(60) NOT NULL DEFAULT '',
+    analyzed_at VARCHAR(16) NOT NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (sample_id)
+);
+
+CREATE TABLE IF NOT EXISTS lab_events (
+    id VARCHAR(32) NOT NULL,
+    sample_id VARCHAR(32) NOT NULL,
+    username VARCHAR(40) NOT NULL DEFAULT '',
+    action VARCHAR(30) NOT NULL,
+    detail VARCHAR(500) NOT NULL DEFAULT '',
+    created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (id),
+    KEY lab_events_sample (sample_id, created_at)
+);

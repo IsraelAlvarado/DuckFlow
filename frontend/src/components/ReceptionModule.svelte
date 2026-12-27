@@ -4,6 +4,7 @@
   import SettingsMenu from './SettingsMenu.svelte';
   import { API, session } from '../state/auth';
   import { printLabels } from '../state/labels';
+  import { labApi } from '../state/lab';
   import { KG_PER_LB, nowLocal, receptionApi, type Reception, type ReceptionConfig, type Totals } from '../state/reception';
   import { t } from '../state/i18n';
 
@@ -22,6 +23,7 @@
   let editing = '';
   let filters = { date_from: '', date_to: '', q: '', origin_type: '' };
   let perContainer = true;
+  let labMethods: string[] = [];
   let busy = false;
   let error = '';
   let message = '';
@@ -41,9 +43,9 @@
   const source = (r: Reception): string => [r.station, r.pond].filter(Boolean).join(' / ');
   const origin = (r: Reception): string => [$t(`reception.origin.${r.origin_type}`), r.origin_name].filter(Boolean).join(' - ');
 
-  async function run(task: () => Promise<void>, ok = ''): Promise<void> {
+  async function run(task: () => Promise<void | string>, ok = ''): Promise<void> {
     busy = true; error = ''; message = '';
-    try { await task(); message = ok; }
+    try { const note = await task(); message = typeof note === 'string' ? note : ok; }
     catch (e) { error = e instanceof Error ? e.message : String(e); }
     finally { busy = false; }
   }
@@ -91,6 +93,17 @@
     }
   };
 
+  async function sendSample(r: Reception, event: Event): Promise<void> {
+    const select = event.currentTarget as HTMLSelectElement;
+    const method = select.value;
+    select.value = '';
+    if (!method) return;
+    await run(async () => {
+      const sample = await labApi<{ code: string }>('/samples', 'POST', { method, source_area: 'reception', reception_id: r.id });
+      return $t('lab.sent', { code: sample.code, method: $t(`lab.method.${method}`) });
+    });
+  }
+
   const clearFilters = () => { filters = { date_from: '', date_to: '', q: '', origin_type: '' }; run(load); };
 
   onMount(async () => {
@@ -100,6 +113,7 @@
       await reset();
       await load();
     });
+    labMethods = Object.keys((await labApi<{ methods: object }>('/config').catch(() => ({ methods: {} }))).methods);
   });
 </script>
 
@@ -213,6 +227,12 @@
                 <span role="cell" data-label={$t('reception.totalContainers')}>{r.containers} {$t(`reception.container.${r.container_type}`)}</span>
                 <span class="rc-row-actions" role="cell">
                   <button class="rc-btn rc-primary" on:click={() => print(r)} disabled={busy}>{$t('reception.print')}</button>
+                  {#if labMethods.length}
+                    <select class="rc-input rc-send" aria-label={$t('lab.sendSample')} disabled={busy} on:change={(e) => sendSample(r, e)}>
+                      <option value="">{$t('lab.sendSample')}</option>
+                      {#each labMethods as m}<option value={m}>{$t(`lab.method.${m}`)}</option>{/each}
+                    </select>
+                  {/if}
                   <button class="rc-btn" on:click={() => edit(r)}>{$t('reception.editAction')}</button>
                   <button class="rc-btn rc-danger" on:click={() => remove(r)} disabled={busy || !canDelete}>{$t('reception.delete')}</button>
                 </span>
