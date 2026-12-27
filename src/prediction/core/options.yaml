@@ -12,6 +12,13 @@ clean:
     - {id: string, label: Texto}
     - {id: category, label: Categoría}
   operators: ["==", "!=", ">", "<", ">=", "<=", contains]
+  values:
+    all_columns: "*"
+    infer_numeric: true
+    empty_tokens: ["", "-", "--", "?", "n/a", "na", "null", "none", "nan", "s/d", "sin dato"]
+    match_modes:
+      - {id: exact, label: Igual a}
+      - {id: contains, label: Contiene}
 
 transform:
   operations:

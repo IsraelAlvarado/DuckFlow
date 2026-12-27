@@ -130,6 +130,39 @@ def _pca_lines(p: dict) -> List[str]:
 
 def _clean_code(p: dict) -> List[str]:
     out: List[str] = []
+    if spec := p.get("empty_as_null"):
+        spec = spec if isinstance(spec, dict) else {}
+        values = OPTIONS["clean"]["values"]
+        tokens = [str(t).strip().lower() for t in spec.get("tokens", values["empty_tokens"])]
+        columns = spec.get("columns", values["all_columns"])
+        scope = "df.columns" if columns in (values["all_columns"], None) else repr(columns if isinstance(columns, list) else [columns])
+        out += [
+            f"for col in {scope}:",
+            "    if col in df.columns:",
+            f"        df[col] = df[col].mask(df[col].notna() & df[col].astype(str).str.strip().str.lower().isin({tokens!r}))",
+        ]
+        if spec.get("infer_numeric", values["infer_numeric"]):
+            out += [
+                "        convertida = pd.to_numeric(df[col], errors='coerce')",
+                "        if not pd.api.types.is_numeric_dtype(df[col]) and df[col].notna().any() and convertida.notna().sum() == df[col].notna().sum():",
+                "            df[col] = convertida",
+            ]
+
+    rules = p.get("replace_values", [])
+    for rule in [rules] if isinstance(rules, dict) else rules:
+        values = OPTIONS["clean"]["values"]
+        column, find, replace = rule.get("column", values["all_columns"]), str(rule.get("find", "")).strip(), rule.get("replace")
+        replace = None if replace in ("", None) else replace
+        scope = "df.columns" if column == values["all_columns"] else repr([column])
+        test = f"df[col].astype(str).str.strip().str.contains({find!r}, regex=False)" if rule.get("match") == "contains" else f"df[col].astype(str).str.strip() == {find!r}"
+        target = "df[col].mask(mask)" if replace is None else f"df[col].astype(object).mask(mask, {replace!r})"
+        out += [
+            f"for col in {scope}:",
+            "    if col in df.columns:",
+            f"        mask = df[col].notna() & ({test})",
+            f"        df[col] = {target}",
+        ]
+
     if p.get("drop_duplicates"):
         out.append("df = df.drop_duplicates()")
 

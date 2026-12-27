@@ -17,6 +17,13 @@
     value: string;
   }
 
+  interface ReplaceOp {
+    column: string;
+    find: string;
+    match: string;
+    replace: string;
+  }
+
   interface RenameOp {
     from: string;
     to: string;
@@ -49,6 +56,12 @@
   let log: string[] = [];
 
   // Operations toggles
+  let emptyEnabled = false;
+  let emptyTokens = '';
+  let emptyCols: string[] = [];
+  let replaceOps: ReplaceOp[] = [];
+  let tokensReady = false;
+
   let dropDuplicates = false;
   let dropNullsMode = 'none'; // none | all | columns
   let dropNullsCols: string[] = [];
@@ -69,6 +82,17 @@
        filterRows.operator = options.clean.operators[0];
   $: numericCols = datasetMeta?.numeric_columns ?? [];
   $: categoricalCols = datasetMeta?.categorical_columns ?? [];
+
+  $: if (options && !tokensReady) { emptyTokens = options.clean.values.empty_tokens.filter((t: string) => t !== '').join(', '); tokensReady = true; }
+  $: allColumns = options?.clean.values.all_columns ?? '*';
+
+  function addReplaceOp(): void {
+    replaceOps = [...replaceOps, { column: allColumns, find: '', match: options.clean.values.match_modes[0].id, replace: '' }];
+  }
+  function removeReplaceOp(i: number): void { replaceOps = replaceOps.filter((_, idx) => idx !== i); }
+  function toggleEmptyCol(col: string): void {
+    emptyCols = emptyCols.includes(col) ? emptyCols.filter(c => c !== col) : [...emptyCols, col];
+  }
 
   // ── Helpers ──
   function addFillOp(): void {
@@ -99,6 +123,13 @@
     loading = true; error = ''; result = null; log = [];
 
     const body: Record<string, any> = {};
+    if (emptyEnabled) {
+      const tokens = emptyTokens.split(',').map((t) => t.trim()).filter(Boolean);
+      body.empty_as_null = { columns: emptyCols.length ? emptyCols : allColumns, tokens: ['', ...tokens] };
+    }
+    const rules = replaceOps.filter((op) => op.find.trim() !== '');
+    if (rules.length) body.replace_values = rules.map((op) => ({ ...op, replace: op.replace === '' ? null : op.replace }));
+
     if (dropDuplicates) body.drop_duplicates = true;
 
     if (dropNullsMode === 'all') body.drop_nulls = 'all';
@@ -170,6 +201,54 @@
       {$t('clean.title')}
       <span style="font-weight: 400; font-size: 13px; color: #64748b; margin-left: 8px;">{datasetMeta?.name}</span>
     </h3>
+
+    <!-- ── Empty values ── -->
+    <section style={sectionStyle}>
+      <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
+        <input type="checkbox" bind:checked={emptyEnabled} style="width: 16px; height: 16px;" />
+        <div>
+          <span style="font-size: 14px; font-weight: 600; color: #1e293b;">{$t('clean.empty.title')}</span>
+          <p style="margin: 2px 0 0; font-size: 12px; color: #94a3b8;">{$t('clean.empty.desc')}</p>
+        </div>
+      </label>
+      {#if emptyEnabled}
+        <input bind:value={emptyTokens} aria-label={$t('clean.empty.tokens')} placeholder={$t('clean.empty.tokens')}
+          style="width: 100%; box-sizing: border-box; margin-top: 10px; {inputStyle}" />
+        <p style="margin: 10px 0 4px; font-size: 12px; color: #64748b;">{$t('clean.empty.columns')}: {emptyCols.length ? '' : $t('clean.values.allColumns')}</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+          {#each cols as col}
+            <label style="display: flex; align-items: center; gap: 5px; cursor: pointer; font-size: 12px; color: #475569;">
+              <input type="checkbox" checked={emptyCols.includes(col)} on:change={() => toggleEmptyCol(col)} />
+              {col}
+            </label>
+          {/each}
+        </div>
+      {/if}
+    </section>
+
+    <!-- ── Replace values ── -->
+    <section style={sectionStyle}>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+        <p style={sectionTitle}>{$t('clean.values.title')}</p>
+        <button on:click={addReplaceOp} style={addBtnStyle}>{$t('clean.add')}</button>
+      </div>
+      <p style="margin: 0 0 10px; font-size: 12px; color: #94a3b8;">{$t('clean.values.desc')}</p>
+      {#each replaceOps as op, i}
+        <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap;">
+          <select bind:value={op.column} style={selectStyle}>
+            <option value={allColumns}>{$t('clean.values.allColumns')}</option>
+            {#each cols as col}<option value={col}>{col}</option>{/each}
+          </select>
+          <select bind:value={op.match} style={selectStyle}>
+            {#each options.clean.values.match_modes as m}<option value={m.id}>{$t(`clean.values.${m.id}`)}</option>{/each}
+          </select>
+          <input bind:value={op.find} placeholder={$t('clean.values.find')} style={inputStyle} />
+          <span style="color: #94a3b8; font-size: 16px;">→</span>
+          <input bind:value={op.replace} placeholder={$t('clean.values.replace')} style={inputStyle} />
+          <button on:click={() => removeReplaceOp(i)} style={removeBtnStyle}>×</button>
+        </div>
+      {/each}
+    </section>
 
     <!-- ── Drop duplicates ── -->
     <section style={sectionStyle}>

@@ -30,5 +30,16 @@
   "clean.kpi.dupes": "Duplicados",
   "clean.log.title": "Operaciones realizadas:",
   "clean.view": "Ver dataset limpio",
-  "clean.download": "Descargar CSV"
+  "clean.download": "Descargar CSV",
+  "clean.empty.title": "Vacíos y símbolos como nulos",
+  "clean.empty.desc": "Convierte en nulo las celdas vacías, con solo espacios o con los símbolos indicados (por ejemplo - o ?) y, si la columna queda solo con números, la pasa a numérica.",
+  "clean.empty.tokens": "Símbolos (separados por coma)",
+  "clean.empty.columns": "Columnas",
+  "clean.values.title": "Reemplazar o eliminar valores",
+  "clean.values.desc": "Cambia un valor por otro, o déjalo vacío para convertirlo en nulo y luego rellenarlo o eliminar esas filas.",
+  "clean.values.allColumns": "Todas las columnas",
+  "clean.values.find": "Valor a buscar",
+  "clean.values.replace": "Reemplazar por (vacío = nulo)",
+  "clean.values.exact": "Igual a",
+  "clean.values.contains": "Contiene"
 }

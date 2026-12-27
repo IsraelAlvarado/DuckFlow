@@ -30,5 +30,16 @@
   "clean.kpi.dupes": "Duplicates",
   "clean.log.title": "Operations performed:",
   "clean.view": "View cleaned dataset",
-  "clean.download": "Download CSV"
+  "clean.download": "Download CSV",
+  "clean.empty.title": "Blanks and symbols as nulls",
+  "clean.empty.desc": "Turns empty cells, whitespace-only cells or the listed symbols (for example - or ?) into nulls and, if the column ends up with only numbers, converts it to numeric.",
+  "clean.empty.tokens": "Symbols (comma separated)",
+  "clean.empty.columns": "Columns",
+  "clean.values.title": "Replace or remove values",
+  "clean.values.desc": "Replaces one value with another, or leave it empty to turn it into null and then fill it or drop those rows.",
+  "clean.values.allColumns": "All columns",
+  "clean.values.find": "Value to find",
+  "clean.values.replace": "Replace with (empty = null)",
+  "clean.values.exact": "Equal to",
+  "clean.values.contains": "Contains"
 }

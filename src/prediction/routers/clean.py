@@ -5,6 +5,8 @@ Endpoints:
   POST /api/v1/clean/{id}
 
 Accepted body keys:
+  empty_as_null        : {columns: "*"|[col,...], tokens?: [str,...]}
+  replace_values       : [{column: "*"|col, find, match: exact|contains, replace: str|null}]
   drop_duplicates      : bool
   drop_nulls           : "all" | {"columns": [col,...]}
   fill_nulls           : [{column, method: mean|median|mode|ffill|bfill|value, value?}]
@@ -21,6 +23,7 @@ from typing import Any, List
 
 from fastapi import APIRouter, HTTPException
 
+from core.cleaning import empty_as_null, replace_values
 from core.store import (
     add_step,
     dataset_meta,
@@ -40,6 +43,13 @@ async def clean_dataset(dataset_id: str, body: dict):
     log: List[str] = []
 
     try:
+        if spec := body.get("empty_as_null"):
+            changed = empty_as_null(df, spec if isinstance(spec, dict) else {})
+            log.append(f"Vacíos y símbolos convertidos en nulos: {changed} celdas.")
+
+        if rules := body.get("replace_values"):
+            log += replace_values(df, [rules] if isinstance(rules, dict) else rules)
+
         if body.get("drop_duplicates"):
             before = len(df)
             df = df.drop_duplicates()
