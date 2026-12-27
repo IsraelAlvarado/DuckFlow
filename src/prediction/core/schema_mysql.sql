@@ -102,3 +102,26 @@ CREATE TABLE IF NOT EXISTS datasets (
     PRIMARY KEY (id),
     KEY datasets_owner (owner)
 );
+
+CREATE TABLE IF NOT EXISTS receptions (
+    id VARCHAR(32) NOT NULL,
+    lot VARCHAR(40) NOT NULL,
+    material VARCHAR(100) NOT NULL,
+    origin_type VARCHAR(20) NOT NULL,
+    origin_name VARCHAR(200) NOT NULL DEFAULT '',
+    station VARCHAR(100) NOT NULL DEFAULT '',
+    pond VARCHAR(100) NOT NULL DEFAULT '',
+    weight DOUBLE NOT NULL,
+    unit VARCHAR(8) NOT NULL,
+    weight_kg DOUBLE NOT NULL,
+    containers INT NOT NULL,
+    container_type VARCHAR(20) NOT NULL,
+    received_at VARCHAR(16) NOT NULL,
+    notes VARCHAR(500) NOT NULL DEFAULT '',
+    created_by VARCHAR(40) NOT NULL DEFAULT '',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY receptions_lot (lot),
+    KEY receptions_received (received_at)
+);

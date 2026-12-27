@@ -11,7 +11,7 @@ Este manual explica cada pestaña de la aplicación en el orden en que normalmen
 - **Para quién:** analistas, estudiantes y equipos que trabajan con tablas de datos.
 - **Qué se necesita:** un navegador actual en computadora o celular. No hay que instalar nada.
 - **Idioma y tema:** español e inglés, con tema claro, oscuro o automático (sección 9).
-- **Módulos:** Data Analyzer, para analizar datos, y Equipos, para organizar el trabajo en tableros (sección 10). También aparecen Recepción, Laboratorio, Procesos primarios y Valor agregado, que están en construcción y por ahora solo muestran una pantalla vacía.
+- **Módulos:** Data Analyzer, para analizar datos, y Equipos, para organizar el trabajo en tableros (sección 10). Recepción registra la materia prima que llega e imprime etiquetas (sección 11). Laboratorio, Procesos primarios y Valor agregado están en construcción y por ahora solo muestran una pantalla vacía.
 - **Flujo recomendado en Data Analyzer:** Cargar, Análisis, Limpiar, Transformar, Combinar, Entrenar, Modelos, Dashboard, Exportar o imprimir.
 
 **Inicio de sesión.** Al abrir ADIAN se pide usuario y contraseña. La sesión dura 12 horas y tras 5 intentos fallidos se bloquea el acceso unos minutos. Cada persona ve únicamente sus propios datasets y modelos. Las cuentas las crea el administrador y cada una requiere un correo electrónico válido y único.
@@ -169,7 +169,19 @@ El módulo **Equipos** organiza el trabajo en tableros tipo kanban. Requiere que
 - **Avisos por correo.** Cuando alguien te asigna una tarjeta recibes un correo, salvo que hayas desactivado los avisos en Cuenta y usuarios.
 - **Actualización.** El tablero se actualiza solo cada pocos segundos, mientras no tengas una tarjeta abierta.
 
-## 11. Configuración del servidor para administradores
+## 11. Recepción
+
+El módulo **Recepción** registra la materia prima que llega a planta e imprime sus etiquetas.
+
+- **Datos de cada recepción.** Lote, fecha y hora de llegada, materia prima, procedencia (propio o tercero), proveedor o lugar, estación y piscina de origen, peso en libras o kilos, cantidad y tipo de contenedor (bin o contenedor) y observaciones.
+- **Lote.** Si lo dejas vacío se asigna uno automático con el formato año-mes-día y un consecutivo (por ejemplo 261227-001). El botón **Sugerir lote** lo propone en el formulario. No puede repetirse.
+- **Reglas.** El proveedor o lugar es obligatorio cuando la procedencia es de un tercero. Se debe indicar al menos la estación o la piscina. El peso debe ser mayor que cero y el peso en libras se convierte a kilos para los totales.
+- **Listado.** Muestra las recepciones más recientes primero, con totales de recepciones, peso (en kilos y libras) y contenedores. Se filtra por rango de fechas, procedencia y texto (lote, materia prima, proveedor, estación o piscina).
+- **Editar y eliminar.** Cualquier usuario puede editar una recepción. Eliminar está reservado a los administradores.
+- **Etiquetas.** **Guardar e imprimir etiquetas** guarda la recepción y abre el cuadro de impresión; el botón **Etiquetas** de cada fila reimprime. Cada etiqueta lleva el lote, el contenedor (por ejemplo Bin 2/6), materia prima, procedencia, estación o piscina, peso, fecha y hora de llegada y un código QR con el lote y el número de contenedor. El selector **Etiquetas** permite imprimir una por contenedor o una sola por recepción.
+- **Tamaño de la etiqueta.** Por defecto 100 x 60 mm. En el cuadro de impresión elige tu impresora de etiquetas, sin márgenes y a escala 100 %. El tamaño se cambia en la configuración del servidor (`reception.label`).
+
+## 12. Configuración del servidor para administradores
 
 Estas variables se definen en el servicio del backend. Las claves y contraseñas nunca se escriben en el código ni en el repositorio.
 
@@ -187,6 +199,7 @@ Estas variables se definen en el servicio del backend. Las claves y contraseñas
 | MAIL_PROVIDER, MAIL_API_KEY, MAIL_FROM | Envío de correo por API HTTPS (`brevo` o `resend`). Es la opción para hosts que bloquean el SMTP, como Railway en los planes Free, Trial y Hobby. |
 | SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM, SMTP_SECURITY | Envío de correo por SMTP, cuando el host lo permite. |
 | APP_URL | Enlace que se agrega a los correos. |
+| RECEPTION_DB_PATH | Ruta del archivo SQLite de Recepción cuando no se usa TiDB. Con `APP_DB=tidb` las recepciones se guardan en TiDB. |
 | SQL_ACCESS_KEY, CODE_ACCESS_KEY | Claves adicionales para las pestañas SQL y Código. |
 | GEMINI_API_KEY, GEMINI_MODEL | Asistente de IA y modelo por defecto. |
 | KAGGLE_USERNAME, api_token_kaggle | Credenciales de Kaggle. |
@@ -194,7 +207,7 @@ Estas variables se definen en el servicio del backend. Las claves y contraseñas
 | DATA_DIR, DB_PATH, AUTH_DB_PATH, TEAMS_DB_PATH | Rutas de datasets, catálogo, usuarios y equipos. Apúntalas a un volumen persistente para no perder datos en cada despliegue. |
 | VITE_API_URL | En el frontend: dirección pública del backend, sin barra final. |
 
-## 12. Problemas frecuentes
+## 13. Problemas frecuentes
 
 | Síntoma | Causa probable | Solución |
 | --- | --- | --- |
@@ -211,7 +224,7 @@ Estas variables se definen en el servicio del backend. Las claves y contraseñas
 | El correo de prueba falla con "sender not verified" | El remitente no está verificado en el proveedor | Verifica en el proveedor el correo definido en MAIL_FROM |
 | Las pestañas SQL y Código no aparecen o rechazan la petición | Tu cuenta no es administrador | Pide al administrador que cambie tu rol |
 
-## 13. Glosario
+## 14. Glosario
 
 | Término | Definición |
 | --- | --- |
@@ -219,6 +232,10 @@ Estas variables se definen en el servicio del backend. Las claves y contraseñas
 | API key (clave de API) | Clave secreta con la que un servicio externo, como Gemini, Kaggle o Brevo, identifica a la aplicación. |
 | Etiqueta | Marca de color que se agrega a una tarjeta para clasificarla. |
 | Gantt | Diagrama de barras sobre una línea de tiempo que muestra cuándo empieza y termina cada actividad. |
+| Bin | Contenedor en el que llega la materia prima a planta. |
+| Lote | Código que identifica una partida de materia prima recibida. |
+| Procedencia | Origen de la materia prima: propio o de un tercero. |
+| QR | Código de barras bidimensional que se lee con la cámara; en las etiquetas contiene el lote y el contenedor. |
 | Kanban | Método visual que organiza el trabajo en columnas, como Por hacer, En curso y Hecho. |
 | Lista | Columna de un tablero que agrupa tarjetas. |
 | Módulo | Parte independiente de ADIAN, como Data Analyzer o Equipos. |

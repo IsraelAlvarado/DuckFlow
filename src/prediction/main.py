@@ -37,6 +37,7 @@ from routers import (
     export_analysis,
     kaggle,
     merge,
+    reception,
     sql,
     storage,
     stats,
@@ -87,7 +88,7 @@ for name, module in (
     ("transform", transform), ("sql", sql), ("code", code), ("stats", stats),
     ("kaggle", kaggle), ("export_analysis", export_analysis), ("cluster", cluster),
     ("dashboard", dashboard), ("assistant", assistant), ("models", models),
-    ("teams", teams), ("storage", storage),
+    ("teams", teams), ("storage", storage), ("reception", reception),
     ("train", train),  # train al final por /train/models
 ):
     app.include_router(module.router, prefix=PREFIX, dependencies=ADMIN if name in RESTRICTED else USER)

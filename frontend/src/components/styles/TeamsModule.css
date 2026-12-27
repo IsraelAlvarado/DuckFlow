@@ -1,4 +1,4 @@
-.tm-root { min-height: 100vh; min-height: 100dvh; background: #f1f5f9; display: flex; flex-direction: column; box-sizing: border-box; }
+.tm-root { height: 100vh; height: 100dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #f1f5f9; display: flex; flex-direction: column; box-sizing: border-box; }
 .tm-topbar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: white; border-bottom: 1px solid #e2e8f0; }
 .tm-heading { margin: 0; font-size: 18px; color: #0f172a; flex: 1; min-width: 0; }
 .tm-main { flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }

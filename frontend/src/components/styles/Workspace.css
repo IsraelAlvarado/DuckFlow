@@ -1,4 +1,4 @@
-.hub { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; padding: 16px; background: #f8fafc; display: flex; flex-direction: column; gap: 8px; }
+.hub { height: 100vh; height: 100dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; box-sizing: border-box; padding: 16px; background: #f8fafc; display: flex; flex-direction: column; gap: 8px; }
 .hub-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 960px; width: 100%; margin: 0 auto; }
 .hub-title { margin: 0; font-size: 24px; color: #0f172a; }
 .hub-subtitle { max-width: 960px; width: 100%; margin: 0 auto 8px; color: #64748b; font-size: 14px; }

@@ -377,13 +377,49 @@ ui:
   modules:
     - {id: analyzer}
     - {id: teams}
-    - {id: reception, ready: false}
+    - {id: reception}
     - {id: laboratory, ready: false}
     - {id: primary_processes, ready: false}
     - {id: value_added, ready: false}
   manual:
     path: /docs/manual.{lang}.md
     fallback_language: es
+
+reception:
+  timezone: America/Guayaquil
+  lot_pattern: "{yy}{mm}{dd}-{seq}"
+  seq_digits: 3
+  materials: [Camarón entero, Camarón con cabeza, Camarón sin cabeza]
+  origin_types: [own, third_party]
+  units: [lb, kg]
+  default_unit: lb
+  container_types: [bin, container]
+  default_container: bin
+  kg_per_lb: 0.45359237
+  max_weight: 1000000
+  max_containers: 999
+  list_limit: 200
+  max_limit: 1000
+  delete_roles: [admin]
+  label:
+    width_mm: 100
+    height_mm: 60
+    margin_mm: 3
+    qr: true
+    per_container: true
+  messages:
+    not_found: La recepción no existe.
+    lot_exists: Ya existe una recepción con el lote {lot}.
+    bad_origin: El tipo de procedencia no es válido.
+    bad_material: Indica la materia prima.
+    bad_unit: La unidad de peso no es válida.
+    bad_weight: El peso debe ser un número mayor que cero.
+    bad_containers: La cantidad de contenedores debe ser un entero entre 1 y {max}.
+    bad_container_type: El tipo de contenedor no es válido.
+    bad_date: La fecha y hora de llegada deben tener el formato AAAA-MM-DDTHH:MM.
+    need_origin: Indica el proveedor o lugar de procedencia cuando es de terceros.
+    need_source: Indica la estación o la piscina de origen.
+    forbidden: Tu rol no puede eliminar recepciones.
 
 eda:
   sample:
