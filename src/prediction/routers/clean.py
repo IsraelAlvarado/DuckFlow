@@ -23,7 +23,7 @@ from typing import Any, List
 
 from fastapi import APIRouter, HTTPException
 
-from core.cleaning import empty_as_null, replace_values
+from core.cleaning import empty_as_null, fill_nulls, replace_values
 from core.store import (
     add_step,
     dataset_meta,
@@ -67,22 +67,7 @@ async def clean_dataset(dataset_id: str, body: dict):
         if isinstance(fills, dict):
             fills = [fills]
         for fill in fills:
-            col = fill.get("column")
-            method = fill.get("method", "value")
-            if col and col in df.columns:
-                if method == "mean":
-                    df[col] = df[col].fillna(df[col].mean())
-                elif method == "median":
-                    df[col] = df[col].fillna(df[col].median())
-                elif method == "mode":
-                    df[col] = df[col].fillna(df[col].mode().iloc[0])
-                elif method == "ffill":
-                    df[col] = df[col].ffill()
-                elif method == "bfill":
-                    df[col] = df[col].bfill()
-                else:
-                    df[col] = df[col].fillna(fill.get("value", ""))
-                log.append(f"Nulos en '{col}' rellenados con método '{method}'.")
+            log += fill_nulls(df, fill)
 
         if cols := body.get("drop_columns"):
             df = df.drop(columns=[c for c in cols if c in df.columns], errors="ignore")

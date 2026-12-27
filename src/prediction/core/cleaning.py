@@ -65,3 +65,38 @@ def replace_values(df: pd.DataFrame, rules: List[Dict[str, Any]]) -> List[str]:
         label = "nulo" if replacement is None else repr(replacement)
         log.append(f"Valores '{find}' reemplazados por {label} en '{rule.get('column', ALL)}': {total} celdas.")
     return log
+
+
+def fill_nulls(df: pd.DataFrame, fill: Dict[str, Any]) -> List[str]:
+    method = fill.get("method", "value")
+    log: List[str] = []
+    for col in _targets(df, fill.get("column")):
+        series = df[col]
+        numeric = pd.api.types.is_numeric_dtype(series)
+        if method in ("mean", "median") and not numeric:
+            log.append(f"'{col}' omitida: el método '{method}' solo aplica a columnas numéricas.")
+            continue
+        if series.isna().all() and method in ("mode", "mean", "median"):
+            log.append(f"'{col}' omitida: todos sus valores son nulos.")
+            continue
+        if method == "mean":
+            df[col] = series.fillna(series.mean())
+        elif method == "median":
+            df[col] = series.fillna(series.median())
+        elif method == "mode":
+            df[col] = series.fillna(series.mode().iloc[0])
+        elif method == "ffill":
+            df[col] = series.ffill()
+        elif method == "bfill":
+            df[col] = series.bfill()
+        else:
+            value = fill.get("value", "")
+            if numeric:
+                converted = pd.to_numeric(pd.Series([value]), errors="coerce").iloc[0]
+                if pd.isna(converted):
+                    log.append(f"'{col}' omitida: el valor '{value}' no es numérico.")
+                    continue
+                value = converted
+            df[col] = series.fillna(value)
+        log.append(f"Nulos en '{col}' rellenados con método '{method}'.")
+    return log

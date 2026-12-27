@@ -80,7 +80,7 @@ En **Muestra** eliges cuántas filas ver (5, 10, 15, 25, 50, 100 o un valor prop
 - **Vacíos y símbolos como nulos:** convierte en nulo las celdas vacías, con solo espacios o con símbolos como `-`, `--` o `?` (la lista se edita), en todas las columnas o en las que elijas; si la columna queda solo con números, pasa a numérica.
 - **Reemplazar o eliminar valores:** cambia un valor por otro (igual a o contiene) en una columna o en todas; si dejas el reemplazo vacío, el valor se vuelve nulo y después puedes rellenarlo o eliminar esas filas. Estas dos reglas se aplican antes que las demás.
 - Eliminar duplicados.
-- Eliminar filas con nulos, en todas las columnas o solo en algunas, o rellenarlos con un valor por regla.
+- Eliminar filas con nulos, en todas las columnas o solo en algunas, o rellenarlos con una regla por columna o para **todas las columnas** a la vez (la media y la mediana solo se aplican a las numéricas, y un valor fijo de texto solo a las de texto).
 - Eliminar o renombrar columnas.
 - Filtrar filas con una condición sobre una columna.
 - Convertir tipos de dato.

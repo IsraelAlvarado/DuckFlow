@@ -178,7 +178,15 @@ def _clean_code(p: dict) -> List[str]:
         col, method = fill.get("column"), fill.get("method", "value")
         if not col:
             continue
-        series = f"df[{col!r}]"
+        values = OPTIONS["clean"]["values"]
+        everywhere = col == values["all_columns"]
+        scope = "df.columns" if everywhere else repr([col])
+        series = "df[col]"
+        guard = {
+            "mean": "pd.api.types.is_numeric_dtype(df[col])",
+            "median": "pd.api.types.is_numeric_dtype(df[col])",
+            "mode": "df[col].notna().any()",
+        }.get(method, "True")
         expr = {
             "mean": f"{series}.fillna({series}.mean())",
             "median": f"{series}.fillna({series}.median())",
@@ -186,7 +194,9 @@ def _clean_code(p: dict) -> List[str]:
             "ffill": f"{series}.ffill()",
             "bfill": f"{series}.bfill()",
         }.get(method, f"{series}.fillna({fill.get('value', '')!r})")
-        out += [f"if {col!r} in df.columns:", f"    {series} = {expr}"]
+        out += [f"for col in {scope}:", f"    if col in df.columns and {guard}:", f"        df[col] = {expr}"]
+        if method == "value" and everywhere:
+            out[-1] = f"        df[col] = {series}.fillna({fill.get('value', '')!r}) if not pd.api.types.is_numeric_dtype(df[col]) else {series}.fillna(pd.to_numeric({fill.get('value', '')!r}, errors='coerce'))"
 
     if cols := p.get("drop_columns"):
         out.append(f"df = df.drop(columns={cols!r}, errors='ignore')")

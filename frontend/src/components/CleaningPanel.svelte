@@ -293,6 +293,7 @@
       {#each fillOps as op, i}
         <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap;">
           <select bind:value={op.column} style={selectStyle}>
+            <option value={allColumns}>{$t('clean.values.allColumns')}</option>
             {#each cols as col}<option value={col}>{col}</option>{/each}
           </select>
           <select bind:value={op.method} style={selectStyle}>
