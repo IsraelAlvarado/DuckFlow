@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 from core import ai
 from core.access import key_checker
 from core.config import OPTIONS
-from core.store import register
+from core.store import register, require_dataset
 
 CONNECTIONS = {
     "tidb": {"label": "TiDB", "prefix": "DB", "port": 4000, "ssl": True},
@@ -220,3 +220,43 @@ def import_query(conn_id: str, body: Import):
         df[column] = _series(df[column])
     name = body.name if body.name.lower().endswith(".csv") else f"{body.name}.csv"
     return register(df, name)
+
+
+LIVE = OPTIONS["dashboard"]["live"]
+
+
+class Live(BaseModel):
+    table: str = Field(min_length=1, max_length=128)
+
+
+def _live_frame(conn_id: str, table: str) -> Tuple[pd.DataFrame, bool]:
+    if table not in {item["name"] for item in _schema(conn_id)}:
+        raise HTTPException(404, f"La tabla '{table}' no existe en {conn_id}.")
+    escaped = table.replace("`", "``")
+    columns, rows, truncated, _ = _run(conn_id, f"SELECT * FROM `{escaped}`", LIVE["max_rows"])
+    df = pd.DataFrame(rows, columns=columns)
+    for column in df.columns:
+        df[column] = _series(df[column])
+    return df, truncated
+
+
+def _live_info(dataset_id: str, conn_id: str, table: str, df: pd.DataFrame, truncated: bool) -> dict:
+    info = register(df, f"{conn_id}.{table}", dataset_id)
+    return {**info, "live": {"connection": conn_id, "table": table, "truncated": truncated, "max_rows": LIVE["max_rows"], "refreshed_at": dt.datetime.now().isoformat(timespec="seconds")}}
+
+
+@router.post("/{conn_id}/live")
+def live_connect(conn_id: str, body: Live):
+    df, truncated = _live_frame(conn_id, body.table)
+    return _live_info(f"{LIVE['id_prefix']}{conn_id}-{body.table}", conn_id, body.table, df, truncated)
+
+
+@router.post("/live/{dataset_id}/refresh")
+def live_refresh(dataset_id: str):
+    prefix = LIVE["id_prefix"]
+    if not dataset_id.startswith(prefix):
+        raise HTTPException(400, "El dataset no proviene de una tabla en vivo.")
+    require_dataset(dataset_id)
+    conn_id, _, table = dataset_id[len(prefix):].partition("-")
+    df, truncated = _live_frame(conn_id, table)
+    return _live_info(dataset_id, conn_id, table, df, truncated)

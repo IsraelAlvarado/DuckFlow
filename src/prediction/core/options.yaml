@@ -608,6 +608,10 @@ predict:
     mape: MAPE (%)
 
 dashboard:
+  live:
+    max_rows: 50000
+    id_prefix: db-
+    intervals: [0, 15, 30, 60, 300]
   max_filter_options: 100
   top_categories: 10
   bins: 20

@@ -135,6 +135,8 @@ La comparación muestra métricas de cada modelo: Accuracy, F1, Precision, Recal
 
 **Dashboard.** Un tablero se arma con widgets: indicador (KPI), barras, pastel, histograma, línea, dispersión, mapa de puntos y mapa de países. Los filtros compartidos (por categoría, rango numérico o fechas) afectan a todos los widgets a la vez. Las columnas de fecha se detectan automáticamente.
 
+**Base de datos en vivo.** Arriba del Dashboard, la opción **Base de datos en vivo** permite usar una tabla de TiDB, MySQL o MariaDB como fuente (solo administradores, con la clave `SQL_ACCESS_KEY`). Escribe la clave, pulsa Conectar, elige la conexión y la tabla, y pulsa **Usar tabla**. El tablero se actualiza con **Actualizar ahora** o automáticamente cada 15, 30, 60 o 300 segundos, conservando tus filtros y widgets. Se cargan hasta 50.000 filas, y los intervalos y el máximo se ajustan en `dashboard.live` de la configuración. La tabla queda también en la lista de datasets.
+
 **Asistente de IA.** En el Dashboard escribes una petición en lenguaje natural, por ejemplo “ventas por país en 2024”, y el asistente propone filtros y widgets. La propuesta se valida contra las columnas reales del dataset antes de mostrarse. Si el proveedor de IA está saturado, la aplicación reintenta y usa un modelo de respaldo. El modelo puede cambiarse en el menú de ajustes.
 
 **Gráficas.** La pestaña Gráficas crea gráficos individuales eligiendo tipo de gráfico y columnas de categoría o valores.

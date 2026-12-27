@@ -1,4 +1,9 @@
+<script context="module" lang="ts">
+  let rememberedSqlKey = '';
+</script>
+
 <script lang="ts">
+  import { createEventDispatcher, onDestroy } from 'svelte';
   import './styles/DashboardPanel.css';
   import * as echarts from 'echarts';
   import Chart from './Chart.svelte';
@@ -34,6 +39,91 @@
   let mapReady = false;
   let mapError = '';
 
+  const dispatch = createEventDispatcher<{ live: { id: string } }>();
+
+  interface Connection { id: string; label: string; active: boolean; database: string }
+  interface TableInfo { name: string; columns: { name: string; type: string }[] }
+
+  let source: 'dataset' | 'db' = 'dataset';
+  let sqlKey = rememberedSqlKey;
+  let connections: Connection[] = [];
+  let connectionId = '';
+  let tables: TableInfo[] = [];
+  let tableName = '';
+  let liveId: string | null = null;
+  let liveInfo: any = null;
+  let sourceBusy = false;
+  let interval = 0;
+  let ticker: ReturnType<typeof setInterval> | undefined;
+  let refreshing = false;
+  let lastDatasetId = datasetId;
+
+  $: activeId = source === 'db' ? liveId : datasetId;
+  $: if (datasetId !== lastDatasetId) { lastDatasetId = datasetId; source = 'dataset'; stopLive(); }
+  $: setTicker(interval);
+
+  async function sqlRequest(path: string, body?: object): Promise<any> {
+    const res = await fetch(`${apiBase}/api/v1/sql/${path}`, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json', 'X-SQL-Key': sqlKey },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    let data: any = null;
+    try { data = await res.json(); } catch { /* sin cuerpo JSON */ }
+    if (!res.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : $t('core.serverError', { status: res.status }));
+    return data;
+  }
+
+  async function guardSource(task: () => Promise<void>): Promise<void> {
+    sourceBusy = true; error = '';
+    try { await task(); }
+    catch (e) { error = e instanceof Error ? e.message : String(e); }
+    finally { sourceBusy = false; }
+  }
+
+  const connectDb = () => guardSource(async () => {
+    connections = (await sqlRequest('connections')).connections;
+    rememberedSqlKey = sqlKey;
+    const first = connections.find((c) => c.active);
+    if (first) await pickConnection(first.id);
+  });
+
+  async function pickConnection(id: string): Promise<void> {
+    connectionId = id; tableName = '';
+    tables = (await sqlRequest(`${id}/tables`)).tables;
+    tableName = tables[0]?.name ?? '';
+  }
+
+  const useTable = () => guardSource(async () => {
+    const info = await sqlRequest(`${connectionId}/live`, { table: tableName });
+    liveId = info.id; liveInfo = info.live; loadedFor = null;
+    dispatch('live', { id: info.id });
+  });
+
+  async function refreshLive(): Promise<void> {
+    if (!liveId || refreshing || document.hidden) return;
+    refreshing = true;
+    try {
+      const info = await sqlRequest(`live/${liveId}/refresh`, {});
+      liveInfo = info.live;
+      schema = await request(`dashboard/${liveId}/schema`);
+      await runQuery();
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+      interval = 0;
+    } finally { refreshing = false; }
+  }
+
+  function setTicker(seconds: number): void {
+    clearInterval(ticker);
+    if (seconds > 0 && liveId) ticker = setInterval(refreshLive, seconds * 1000);
+  }
+
+  function stopLive(): void { interval = 0; liveId = null; liveInfo = null; clearInterval(ticker); }
+  onDestroy(() => { clearInterval(ticker); clearTimeout(timer); });
+
+  const stamp = (iso: string): string => new Date(iso).toLocaleTimeString($settings.language);
+
   $: cfg = options?.dashboard ?? null;
   $: kinds = (cfg?.kinds ?? []) as any[];
   $: aggregations = (cfg?.aggregations ?? []) as any[];
@@ -44,8 +134,8 @@
     return text === key ? item.label : text;
   };
   $: kindById = Object.fromEntries(kinds.map((k) => [k.id, k]));
-  $: if (cfg && datasetId && datasetId !== loadedFor) loadSchema(datasetId);
-  $: if (!datasetId) { schema = null; widgets = []; filters = []; results = {}; loadedFor = null; }
+  $: if (cfg && activeId && activeId !== loadedFor) loadSchema(activeId);
+  $: if (!activeId) { schema = null; widgets = []; filters = []; results = {}; loadedFor = null; }
   $: availableFilters = (schema?.filters ?? []).filter((f: any) => !filters.some((a) => a.column === f.column));
   $: if (cfg && !mapReady && !mapError && widgets.some((w) => w.kind.startsWith('map_'))) loadMap();
   $: activeCount = filters.filter(isActive).length;
@@ -94,12 +184,12 @@
   }
 
   async function ask(): Promise<void> {
-    if (!question.trim() || !datasetId) return;
+    if (!question.trim() || !activeId) return;
     asking = true;
     error = '';
     answer = '';
     try {
-      const data = await request(`assistant/${datasetId}/ask`, {
+      const data = await request(`assistant/${activeId}/ask`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question, model: $settings.model }),
@@ -152,10 +242,10 @@
   }
 
   async function runQuery(): Promise<void> {
-    if (!datasetId) return;
+    if (!activeId) return;
     loading = true;
     try {
-      const data = await request(`dashboard/${datasetId}/query`, {
+      const data = await request(`dashboard/${activeId}/query`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ filters: payloadFilters(), widgets }),
@@ -312,8 +402,47 @@
 </script>
 
 <div class="db-root">
-  {#if !datasetId}
-    <div class="empty-panel"><p>{$t('db.selectDataset')}</p></div>
+  <section class="db-source">
+    <div class="db-source-row" role="tablist">
+      {#each ['dataset', 'db'] as item}
+        <button class="db-source-btn" class:db-source-active={source === item} role="tab" aria-selected={source === item}
+          on:click={() => (source = item as 'dataset' | 'db')}>{$t(`db.source.${item}`)}</button>
+      {/each}
+    </div>
+    {#if source === 'db'}
+      {#if !connections.length}
+        <form class="db-source-row" on:submit|preventDefault={connectDb}>
+          <input type="password" autocomplete="off" bind:value={sqlKey} placeholder={$t('db.source.key')} aria-label={$t('db.source.key')} />
+          <button class="db-ask-btn" disabled={sourceBusy || !sqlKey}>{sourceBusy ? $t('code.connecting') : $t('code.connect')}</button>
+        </form>
+      {:else}
+        <div class="db-source-row">
+          <select aria-label={$t('db.source.connection')} bind:value={connectionId} on:change={() => guardSource(() => pickConnection(connectionId))}>
+            {#each connections.filter((c) => c.active) as c}<option value={c.id}>{c.label}{c.database ? ` · ${c.database}` : ''}</option>{/each}
+          </select>
+          <select aria-label={$t('db.source.table')} bind:value={tableName}>
+            {#each tables as tb}<option value={tb.name}>{tb.name} ({tb.columns.length})</option>{/each}
+          </select>
+          <button class="db-ask-btn" disabled={sourceBusy || !tableName} on:click={useTable}>{$t('db.source.use')}</button>
+        </div>
+        {#if liveInfo}
+          <div class="db-source-row">
+            <label class="db-source-label">{$t('db.source.interval')}
+              <select bind:value={interval}>
+                {#each cfg?.live.intervals ?? [] as seconds}<option value={seconds}>{seconds === 0 ? $t('db.source.manual') : $t('db.source.every', { seconds })}</option>{/each}
+              </select>
+            </label>
+            <button class="db-ask-btn" disabled={refreshing} on:click={refreshLive}>{refreshing ? $t('db.source.refreshing') : $t('db.source.refresh')}</button>
+            <span class="db-note">{$t('db.source.updated', { table: liveInfo.table, time: stamp(liveInfo.refreshed_at) })}</span>
+            {#if liveInfo.truncated}<span class="db-note">{$t('db.source.truncated', { rows: liveInfo.max_rows.toLocaleString($settings.language) })}</span>{/if}
+          </div>
+        {/if}
+      {/if}
+    {/if}
+  </section>
+
+  {#if !activeId}
+    <div class="empty-panel"><p>{source === 'db' ? $t('db.source.pick') : $t('db.selectDataset')}</p></div>
   {:else if !cfg}
     <div class="empty-panel"><p>{$t('db.loadingConfig')}</p></div>
   {:else}

@@ -596,7 +596,7 @@
 
       {:else if activeTab === 'dashboard'}
         <div class="scroll-panel">
-          <DashboardPanel {options} datasetId={selectedDatasetId} apiBase={API} />
+          <DashboardPanel {options} datasetId={selectedDatasetId} apiBase={API} on:live={refreshDatasets} />
         </div>
 
       {:else if activeTab === 'chart'}

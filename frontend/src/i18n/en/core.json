@@ -174,5 +174,19 @@
   "code.copied": "Copied",
   "code.download": "Download",
   "code.scriptEditor": "Analysis script",
-  "code.loadingScript": "Generating script..."
+  "code.loadingScript": "Generating script...",
+  "db.source.dataset": "Dataset",
+  "db.source.db": "Live database",
+  "db.source.key": "SQL access key",
+  "db.source.connection": "Connection",
+  "db.source.table": "Table",
+  "db.source.use": "Use table",
+  "db.source.interval": "Refresh",
+  "db.source.manual": "Manual",
+  "db.source.every": "Every {seconds} s",
+  "db.source.refresh": "Refresh now",
+  "db.source.refreshing": "Refreshing...",
+  "db.source.updated": "Table {table}, updated at {time}.",
+  "db.source.truncated": "Only the first {rows} rows are loaded.",
+  "db.source.pick": "Connect, pick a table and press Use table."
 }
