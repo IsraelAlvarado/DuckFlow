@@ -656,39 +656,39 @@ def _build_corr_md(corr: Dict) -> List[str]:
 
 
 
+def parse_request(body: dict) -> tuple:
+    fmt = body.get("format", "py").lower()
+    if fmt not in ("py", "ipynb"):
+        raise HTTPException(400, "El formato debe ser 'py' o 'ipynb'.")
+    sections = [s for s in ALL_SECTIONS if s in body.get("sections", ALL_SECTIONS)]
+    if not sections:
+        raise HTTPException(400, "Selecciona al menos una sección.")
+    return fmt, sections, body.get("charts", [])
+
+
+def build_export(dataset_id: str, fmt: str, sections: List[str], charts: List[dict]) -> tuple:
+    df = require_dataset(dataset_id)
+    name = dataset_meta.get(dataset_id, {}).get("name", dataset_id)
+    safe = name.replace(".csv", "").replace(" ", "_")
+    history = load_history(dataset_id)
+    pipeline = pipeline_blocks(df, dataset_id, history, sections, charts)
+    if fmt == "py":
+        return name, safe, _build_py_script(df, name, sections, history, pipeline)
+    nb = _build_ipynb(df, name, sections, history, pipeline)
+    return name, safe, json.dumps(nb, ensure_ascii=False, indent=1)
+
+
 @router.post("/export-analysis/{dataset_id}")
 async def export_analysis(dataset_id: str, body: dict):
     """
     Genera y descarga el análisis completo del dataset como .py o .ipynb.
     Incluye resultados reales ya calculados + código reproducible.
     """
-    fmt = body.get("format", "py").lower()
-    if fmt not in ("py", "ipynb"):
-        raise HTTPException(400, "El formato debe ser 'py' o 'ipynb'.")
-
-    sections = body.get("sections", ALL_SECTIONS)
-    sections = [s for s in ALL_SECTIONS if s in sections]
-    if not sections:
-        raise HTTPException(400, "Selecciona al menos una sección.")
-
-    df   = require_dataset(dataset_id)
-    name = dataset_meta.get(dataset_id, {}).get("name", dataset_id)
-    safe = name.replace(".csv", "").replace(" ", "_")
-
-    history  = load_history(dataset_id)
-    pipeline = pipeline_blocks(df, dataset_id, history, sections, body.get("charts", []))
-
-    if fmt == "py":
-        content  = _build_py_script(df, name, sections, history, pipeline)
-        buf      = io.BytesIO(content.encode("utf-8"))
-        filename = f"analisis_{safe}.py"
-        media    = "text/x-python"
-    else:
-        nb       = _build_ipynb(df, name, sections, history, pipeline)
-        content  = json.dumps(nb, ensure_ascii=False, indent=1)
-        buf      = io.BytesIO(content.encode("utf-8"))
-        filename = f"analisis_{safe}.ipynb"
-        media    = "application/x-ipynb+json"
+    fmt, sections, charts = parse_request(body)
+    name, safe, content = build_export(dataset_id, fmt, sections, charts)
+    buf = io.BytesIO(content.encode("utf-8"))
+    filename = f"analisis_{safe}.{fmt}"
+    media = "text/x-python" if fmt == "py" else "application/x-ipynb+json"
 
     buf.seek(0)
     return StreamingResponse(

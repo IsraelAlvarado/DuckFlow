@@ -26,6 +26,6 @@ def key_checker(env_name: str, header: str, feature: str) -> Callable:
         if not expected:
             raise HTTPException(503, f"Define {env_name} en el servidor para habilitar {feature}.")
         if not hmac.compare_digest(provided.encode(), expected.encode()):
-            raise HTTPException(401, f"Clave de acceso incorrecta para {feature}.")
+            raise HTTPException(403, f"Clave de acceso incorrecta para {feature}.")
 
     return check

@@ -1,5 +1,9 @@
+<script context="module" lang="ts">
+  let rememberedKey = '';
+</script>
+
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher, onDestroy, onMount } from 'svelte';
   import './styles/SqlPanel.css';
   import './styles/CodePanel.css';
   import { t } from '../state/i18n';
@@ -7,17 +11,30 @@
 
   export let datasetId = '';
   export let apiBase = '';
+  export let spec: ScriptSpec = { type: '', category: '', x: '', y: '' };
+  export let sections: string[] = [];
+  export let charts: ScriptSpec[] = [];
 
-  interface Settings { dataset_var: string; result_var: string; template: string; timeout: number; allowed_imports: string[]; max_preview_rows: number; }
+  interface ScriptSpec { type: string; category: string; x: string; y: string }
+
+  interface Settings { script_formats: string[]; spec_prefix: string; dataset_var: string; result_var: string; template: string; timeout: number; allowed_imports: string[]; max_preview_rows: number; }
   interface Outcome {
     error: string; stdout: string; elapsed?: number;
     result: { columns: string[]; rows: unknown[][]; total: number } | null;
     dataset: { id: string; name: string; total_rows: number } | null;
   }
 
-  const dispatch = createEventDispatcher<{ imported: { id: string } }>();
+  const dispatch = createEventDispatcher<{ imported: { id: string }; spec: { chart?: Partial<ScriptSpec>; sections?: string[] } }>();
 
-  let accessKey = '';
+  let accessKey = rememberedKey;
+  let mode: 'run' | 'script' = 'run';
+  let format = 'py';
+  let scriptText = '';
+  let scriptName = '';
+  let scriptLoading = false;
+  let copied = false;
+  let timer: ReturnType<typeof setTimeout>;
+  let loadedKey = '';
   let config: Settings | null = null;
   let code = '';
   let saveAs = '';
@@ -45,8 +62,65 @@
 
   const connect = () => guard(async () => {
     config = await request('config');
+    rememberedKey = accessKey;
     code = config!.template;
   });
+
+  onMount(() => { if (accessKey) connect(); });
+  onDestroy(() => clearTimeout(timer));
+
+  $: currentKey = JSON.stringify([datasetId, format, sections, spec, charts]);
+
+  let requested = '';
+
+  async function loadScript(): Promise<void> {
+    const key = currentKey;
+    requested = key; scriptLoading = true; error = '';
+    try {
+      const data = await request(`${datasetId}/script`, { format, sections, charts, spec: { chart: spec } });
+      if (requested !== key) return;
+      scriptText = data.content; scriptName = data.filename; loadedKey = key;
+    } catch (e) { if (requested === key) error = e instanceof Error ? e.message : String(e); }
+    finally { if (requested === key) scriptLoading = false; }
+  }
+
+  $: if (config && datasetId && mode === 'script' && currentKey !== loadedKey && currentKey !== requested) loadScript();
+
+  function readSpec(text: string): { chart?: Partial<ScriptSpec>; sections?: string[] } | null {
+    const prefix = config?.spec_prefix ?? '';
+    const line = text.split('\n').find((l) => l.startsWith(prefix));
+    if (!line) return null;
+    try { return JSON.parse(line.slice(prefix.length)); } catch { return null; }
+  }
+
+  function onScriptInput(): void {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const found = readSpec(scriptText);
+      if (!found) return;
+      const chartChanged = found.chart && Object.entries(found.chart).some(([k, v]) => spec[k as keyof ScriptSpec] !== v);
+      const sectionsChanged = found.sections && JSON.stringify(found.sections) !== JSON.stringify(sections);
+      if (chartChanged || sectionsChanged) dispatch('spec', found);
+    }, 500);
+  }
+
+  function save(blob: Blob, name: string): void {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url; link.download = name; link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const download = () => guard(async () => {
+    if (format === 'py') return save(new Blob([scriptText], { type: 'text/x-python' }), scriptName);
+    const notebook = await request('notebook', { content: scriptText });
+    save(new Blob([JSON.stringify(notebook, null, 1)], { type: 'application/x-ipynb+json' }), scriptName);
+  });
+
+  async function copyScript(): Promise<void> {
+    await navigator.clipboard.writeText(scriptText);
+    copied = true; setTimeout(() => (copied = false), 1500);
+  }
 
   const execute = (save: boolean) => guard(async () => {
     outcome = null;
@@ -77,6 +151,26 @@
     </form>
   {:else if !datasetId}
     <p class="sql-meta">{$t('code.selectDataset')}</p>
+  {:else}
+    <div class="sql-row code-modes" role="tablist">
+      {#each ['run', 'script'] as item}
+        <button class="sql-btn" class:sql-btn-primary={mode === item} role="tab" aria-selected={mode === item}
+          on:click={() => (mode = item as 'run' | 'script')}>{$t(`code.mode.${item}`)}</button>
+      {/each}
+    </div>
+  {#if mode === 'script'}
+    <div class="sql-card">
+      <p class="sql-meta">{$t('code.scriptHint')}</p>
+      <div class="sql-row">
+        {#each config.script_formats as item}
+          <button class="sql-btn" class:sql-btn-primary={format === item} on:click={() => (format = item)}>.{item}</button>
+        {/each}
+        <button class="sql-btn" on:click={copyScript} disabled={!scriptText}>{copied ? $t('code.copied') : $t('code.copy')}</button>
+        <button class="sql-btn" on:click={download} disabled={!scriptText || loading}>{$t('code.download')}</button>
+      </div>
+      <textarea class="sql-editor code-editor" rows="22" spellcheck="false" aria-label={$t('code.scriptEditor')}
+        placeholder={scriptLoading ? $t('code.loadingScript') : ''} bind:value={scriptText} on:input={onScriptInput}></textarea>
+    </div>
   {:else}
     <div class="sql-card">
       <p class="sql-meta">{$t('code.hint', { dataset: config.dataset_var, result: config.result_var, seconds: config.timeout })}</p>
@@ -128,6 +222,7 @@
         </div>
       {/if}
     {/if}
+  {/if}
   {/if}
 
   {#if error}<div class="sql-alert sql-error" role="alert">{error}</div>{/if}

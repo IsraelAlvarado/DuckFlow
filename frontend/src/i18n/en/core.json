@@ -166,5 +166,13 @@
   "code.output": "Output",
   "code.saved": "Dataset created: {name} ({rows} rows).",
   "code.rows": "Showing {shown} of {total} rows.",
-  "code.invalidRequest": "Invalid request."
+  "code.invalidRequest": "Invalid request.",
+  "code.mode.run": "Run code",
+  "code.mode.script": "Analysis script",
+  "code.scriptHint": "Code for the current dataset with the selected sections and chart. Edit the first line (adian-spec) to change the chart type, its columns or the sections and the options follow; if you change the options, the code is regenerated.",
+  "code.copy": "Copy",
+  "code.copied": "Copied",
+  "code.download": "Download",
+  "code.scriptEditor": "Analysis script",
+  "code.loadingScript": "Generating script..."
 }

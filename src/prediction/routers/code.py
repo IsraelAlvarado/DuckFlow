@@ -24,13 +24,26 @@ from pydantic import BaseModel
 
 from core.access import key_checker
 from core.config import OPTIONS
+from core.script_view import notebook_to_text, text_to_notebook, with_spec
 from core.store import register, require_dataset
+from routers.export_analysis import build_export, parse_request
 
 CONFIG = OPTIONS["code"]
 RUNNER = Path(__file__).resolve().parent.parent / "core" / "code_runner.py"
 _SLOTS = threading.BoundedSemaphore(CONFIG["max_concurrent"])
 
 router = APIRouter(prefix="/code", dependencies=[Depends(key_checker("CODE_ACCESS_KEY", "X-Code-Key", "la ejecución de código"))])
+
+
+class Script(BaseModel):
+    format: str = "py"
+    sections: Optional[list] = None
+    charts: list = []
+    spec: dict = {}
+
+
+class Notebook(BaseModel):
+    content: str
 
 
 class Run(BaseModel):
@@ -81,7 +94,7 @@ def _execute(df: pd.DataFrame, code: str) -> Dict[str, Any]:
 
 @router.get("/config")
 async def config():
-    return {key: CONFIG[key] for key in ("dataset_var", "result_var", "template", "timeout", "allowed_imports", "max_preview_rows")}
+    return {key: CONFIG[key] for key in ("dataset_var", "result_var", "template", "timeout", "allowed_imports", "max_preview_rows")} | {"script_formats": CONFIG["script"]["formats"], "spec_prefix": CONFIG["script"]["spec_prefix"]}
 
 
 @router.post("/{dataset_id}/run")
@@ -106,3 +119,20 @@ async def run(dataset_id: str, body: Run):
         if name and not result["error"]:
             response["dataset"] = register(frame, name if name.lower().endswith(".csv") else f"{name}.csv")
     return response
+
+
+@router.post("/{dataset_id}/script")
+async def script(dataset_id: str, body: Script):
+    payload = {"format": body.format, "charts": body.charts}
+    if body.sections is not None:
+        payload["sections"] = body.sections
+    fmt, sections, charts = parse_request(payload)
+    _, safe, content = await run_in_threadpool(build_export, dataset_id, fmt, sections, charts)
+    text = content if fmt == "py" else notebook_to_text(json.loads(content))
+    return {"format": fmt, "filename": f"analisis_{safe}.{fmt}", "content": with_spec(text, {**body.spec, "sections": sections})}
+
+
+@router.post("/notebook")
+async def notebook(body: Notebook):
+    lines = [line for line in body.content.splitlines() if not line.startswith(CONFIG["script"]["spec_prefix"].strip())]
+    return text_to_notebook("\n".join(lines))

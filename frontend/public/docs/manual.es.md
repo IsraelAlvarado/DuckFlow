@@ -100,6 +100,8 @@ Puedes guardar el resultado como un dataset nuevo (con el nombre que indiques) o
 
 **Código.** La pestaña Código ejecuta Python (pandas y numpy) sobre el dataset activo, que llega en la variable `df`. Si asignas una tabla a la variable `resultado`, se muestra y puedes guardarla como dataset nuevo con **Ejecutar y guardar como dataset**. La ejecución corre aislada, con límite de tiempo y memoria, sin red ni acceso a archivos, y solo permite los módulos que aparecen listados en la pestaña. Pide una clave de acceso configurada por el administrador.
 
+**Script del análisis.** En la pestaña Código, la opción **Script del análisis** muestra el código .py o .ipynb del dataset activo con las secciones y la gráfica elegidas, y permite copiarlo o descargarlo. La primera línea (`adian-spec`) está sincronizada con las opciones: si la editas (tipo de gráfica, columnas o secciones), las opciones de la aplicación cambian; si cambias las opciones o la gráfica, el código se regenera y reemplaza las ediciones manuales. La clave de acceso se recuerda mientras la sesión siga abierta y una clave incorrecta ya no cierra tu sesión.
+
 ## 6. Combinar datasets
 
 La pestaña **Combinar** une dos datasets con una operación JOIN, como en una base de datos.

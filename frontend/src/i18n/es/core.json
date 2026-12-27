@@ -166,5 +166,13 @@
   "code.output": "Salida",
   "code.saved": "Dataset creado: {name} ({rows} filas).",
   "code.rows": "Mostrando {shown} de {total} filas.",
-  "code.invalidRequest": "Solicitud no válida."
+  "code.invalidRequest": "Solicitud no válida.",
+  "code.mode.run": "Ejecutar código",
+  "code.mode.script": "Script del análisis",
+  "code.scriptHint": "Código del dataset actual con las secciones y la gráfica elegidas. Edita la primera línea (adian-spec) para cambiar el tipo de gráfica, sus columnas o las secciones, y los cambios se reflejan en las opciones; si cambias las opciones, el código se regenera.",
+  "code.copy": "Copiar",
+  "code.copied": "Copiado",
+  "code.download": "Descargar",
+  "code.scriptEditor": "Script del análisis",
+  "code.loadingScript": "Generando script..."
 }

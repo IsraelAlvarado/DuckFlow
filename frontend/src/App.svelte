@@ -114,6 +114,22 @@
   }
   let selectedSections: string[] = ALL_SECTIONS.map(s => s.id);
 
+  $: codeCharts = (() => {
+    const current: ChartSpec = { type: chartType, category: chartCatCol, x: chartNumCol, y: chartNumCol2 };
+    const saved = chartHistory[selectedDatasetId ?? ''] ?? [];
+    const known = saved.some((c) => JSON.stringify(c) === JSON.stringify(current));
+    return known || !chartType ? saved : [...saved, current];
+  })();
+
+  function applyCodeSpec(detail: { chart?: Partial<ChartSpec>; sections?: string[] }): void {
+    const { chart, sections } = detail;
+    if (chart?.type !== undefined) chartType = chart.type;
+    if (chart?.category !== undefined) chartCatCol = chart.category;
+    if (chart?.x !== undefined) chartNumCol = chart.x;
+    if (chart?.y !== undefined) chartNumCol2 = chart.y;
+    if (sections) selectedSections = ALL_SECTIONS.map((s) => s.id).filter((id) => sections.includes(id));
+  }
+
   function toggleSection(id: string): void {
     selectedSections = selectedSections.includes(id)
       ? selectedSections.filter(s => s !== id)
@@ -682,6 +698,10 @@
         <CodePanel
           datasetId={selectedDatasetId}
           apiBase={API}
+          spec={{ type: chartType, category: chartCatCol, x: chartNumCol, y: chartNumCol2 }}
+          sections={selectedSections}
+          charts={codeCharts}
+          on:spec={(e) => applyCodeSpec(e.detail)}
           on:imported={async (e) => { await refreshDatasets(); selectDataset(e.detail.id); }}
         />
 
