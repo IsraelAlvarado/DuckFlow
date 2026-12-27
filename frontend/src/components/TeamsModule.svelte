@@ -12,7 +12,7 @@
   export let ui: any = null;
   export let onHome: () => void;
 
-  const NAV_KEY = 'duckflow.teams.nav';
+  const NAV_KEY = 'adian.teams.nav';
   const saved = JSON.parse(sessionStorage.getItem(NAV_KEY) ?? '{}');
 
   let teamId: string = saved.teamId ?? '';

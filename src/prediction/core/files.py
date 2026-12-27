@@ -93,13 +93,17 @@ def _root_id() -> str:
     if configured:
         _root = configured
         return _root
-    name = DRIVE["folder_name"]
-    found = _http("GET", f"{API}/files", params={
-        "q": f"name = '{name}' and mimeType = '{FOLDER_MIME}' and trashed = false",
-        "fields": "files(id)", "pageSize": 1, "supportsAllDrives": "true", "includeItemsFromAllDrives": "true",
-    }).json()["files"]
-    _root = found[0]["id"] if found else _http("POST", f"{API}/files", params={"supportsAllDrives": "true"},
-                                                json={"name": name, "mimeType": FOLDER_MIME}).json()["id"]
+    names = [DRIVE["folder_name"], *DRIVE.get("legacy_folder_names", [])]
+    for name in names:
+        found = _http("GET", f"{API}/files", params={
+            "q": f"name = '{name}' and mimeType = '{FOLDER_MIME}' and trashed = false",
+            "fields": "files(id)", "pageSize": 1, "supportsAllDrives": "true", "includeItemsFromAllDrives": "true",
+        }).json()["files"]
+        if found:
+            _root = found[0]["id"]
+            return _root
+    _root = _http("POST", f"{API}/files", params={"supportsAllDrives": "true"},
+                  json={"name": names[0], "mimeType": FOLDER_MIME}).json()["id"]
     return _root
 
 

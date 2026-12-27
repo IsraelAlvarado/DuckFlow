@@ -85,5 +85,16 @@
   "teams.views": "Vistas del tablero",
   "teams.view.board": "Tablero",
   "teams.view.schedule": "Cronograma",
-  "teams.view.gantt": "Gantt"
+  "teams.view.gantt": "Gantt",
+  "hub.reception.title": "Recepción",
+  "hub.reception.text": "Registro y recepción de materia prima y muestras.",
+  "hub.laboratory.title": "Laboratorio",
+  "hub.laboratory.text": "Análisis, controles y resultados de laboratorio.",
+  "hub.primary_processes.title": "Procesos primarios",
+  "hub.primary_processes.text": "Seguimiento de las etapas de transformación primaria.",
+  "hub.value_added.title": "Valor agregado",
+  "hub.value_added.text": "Procesos y productos de valor agregado.",
+  "hub.soon": "En construcción",
+  "hub.empty.title": "Módulo en construcción",
+  "hub.empty.text": "Este módulo todavía no tiene funciones. Estará disponible próximamente."
 }

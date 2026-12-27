@@ -138,11 +138,11 @@ remote:
   block_private: true
   allow_hosts: []
   max_headers: 10
-  user_agent: DuckFlow/1.0
+  user_agent: ADIAN/1.0
   json_path_hint: data.items
 
 mail:
-  sender_name: DuckFlow
+  sender_name: ADIAN
   providers:
     brevo: {url: "https://api.brevo.com/v3/smtp/email", auth_header: api-key, auth_prefix: "", payload: brevo}
     resend: {url: "https://api.resend.com/emails", auth_header: Authorization, auth_prefix: "Bearer ", payload: resend}
@@ -153,22 +153,22 @@ mail:
   default_security: starttls
   templates:
     card_assigned:
-      subject: "[DuckFlow] Te asignaron la tarjeta: {card}"
+      subject: "[ADIAN] Te asignaron la tarjeta: {card}"
       body: |
         Hola {user},
 
         {actor} te asignó la tarjeta "{card}" en el tablero "{board}" del equipo "{team}".
         {due}
         {link}
-        Puedes desactivar estos avisos en Cuenta y usuarios, dentro de DuckFlow.
+        Puedes desactivar estos avisos en Cuenta y usuarios, dentro de ADIAN.
     test:
-      subject: "[DuckFlow] Correo de prueba"
+      subject: "[ADIAN] Correo de prueba"
       body: |
         Hola {user},
 
-        La configuración de correo de DuckFlow funciona.
+        La configuración de correo de ADIAN funciona.
     due_line: "Fecha límite: {date}"
-    link_line: "Abrir DuckFlow: {url}"
+    link_line: "Abrir ADIAN: {url}"
 
 persistence:
   backend: sqlite
@@ -200,7 +200,8 @@ files:
   eager_max_mb: 5
   drive:
     folder_env: DRIVE_FOLDER_ID
-    folder_name: DuckFlow
+    folder_name: ADIAN
+    legacy_folder_names: [DuckFlow]
     service_account_env: GOOGLE_SERVICE_ACCOUNT_JSON
     client_id_env: GOOGLE_CLIENT_ID
     client_secret_env: GOOGLE_CLIENT_SECRET
@@ -376,6 +377,10 @@ ui:
   modules:
     - {id: analyzer}
     - {id: teams}
+    - {id: reception, ready: false}
+    - {id: laboratory, ready: false}
+    - {id: primary_processes, ready: false}
+    - {id: value_added, ready: false}
   manual:
     path: /docs/manual.{lang}.md
     fallback_language: es

@@ -35,7 +35,7 @@
 
 <main class="login-page">
   <form class="login-card" on:submit|preventDefault={submit}>
-    <h1 class="login-title">DuckFlow</h1>
+    <h1 class="login-title">ADIAN</h1>
     <p class="login-subtitle">{$t('auth.subtitle')}</p>
 
     {#if offline}

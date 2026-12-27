@@ -51,7 +51,7 @@ def _execute(df: pd.DataFrame, code: str) -> Dict[str, Any]:
     if not _SLOTS.acquire(blocking=False):
         raise HTTPException(429, "Hay demasiadas ejecuciones en curso. Intenta de nuevo en unos segundos.")
     try:
-        with tempfile.TemporaryDirectory(prefix="duckflow-code-") as work:
+        with tempfile.TemporaryDirectory(prefix="adian-code-") as work:
             Path(work, "code.py").write_text(code, encoding="utf-8")
             df.to_parquet(Path(work, "input.parquet"), index=False)
             Path(work, "config.json").write_text(json.dumps({

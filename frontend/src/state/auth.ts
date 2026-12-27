@@ -5,7 +5,7 @@ export const API: string = import.meta.env.VITE_API_URL || '/api';
 export interface SessionUser { username: string; role: string; }
 export interface Session { token: string; user: SessionUser; }
 
-const KEY = 'duckflow.auth';
+const KEY = 'adian.auth';
 
 function read(): Session | null {
   try {
@@ -26,7 +26,7 @@ session.subscribe((value) => {
   }
 });
 
-export const MODULE_KEY = 'duckflow.module';
+export const MODULE_KEY = 'adian.module';
 export const authRequired = writable<boolean>(true);
 
 export const logout = (): void => {

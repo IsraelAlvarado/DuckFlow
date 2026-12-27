@@ -1,8 +1,8 @@
-# Manual de usuario de DuckFlow
+# Manual de usuario de ADIAN
 
 Actualizado: 26 dic 2026
 
-DuckFlow es una aplicación web para analizar datos de principio a fin: cargarlos, explorarlos, limpiarlos, transformarlos, entrenar modelos de aprendizaje automático y presentar resultados en tableros, sin escribir código.
+ADIAN es una aplicación web para analizar datos de principio a fin: cargarlos, explorarlos, limpiarlos, transformarlos, entrenar modelos de aprendizaje automático y presentar resultados en tableros, sin escribir código.
 
 ## 1. Introducción
 
@@ -11,10 +11,10 @@ Este manual explica cada pestaña de la aplicación en el orden en que normalmen
 - **Para quién:** analistas, estudiantes y equipos que trabajan con tablas de datos.
 - **Qué se necesita:** un navegador actual en computadora o celular. No hay que instalar nada.
 - **Idioma y tema:** español e inglés, con tema claro, oscuro o automático (sección 9).
-- **Módulos:** Data Analyzer, para analizar datos, y Equipos, para organizar el trabajo en tableros (sección 10).
+- **Módulos:** Data Analyzer, para analizar datos, y Equipos, para organizar el trabajo en tableros (sección 10). También aparecen Recepción, Laboratorio, Procesos primarios y Valor agregado, que están en construcción y por ahora solo muestran una pantalla vacía.
 - **Flujo recomendado en Data Analyzer:** Cargar, Análisis, Limpiar, Transformar, Combinar, Entrenar, Modelos, Dashboard, Exportar o imprimir.
 
-**Inicio de sesión.** Al abrir DuckFlow se pide usuario y contraseña. La sesión dura 12 horas y tras 5 intentos fallidos se bloquea el acceso unos minutos. Cada persona ve únicamente sus propios datasets y modelos. Las cuentas las crea el administrador y cada una requiere un correo electrónico válido y único.
+**Inicio de sesión.** Al abrir ADIAN se pide usuario y contraseña. La sesión dura 12 horas y tras 5 intentos fallidos se bloquea el acceso unos minutos. Cada persona ve únicamente sus propios datasets y modelos. Las cuentas las crea el administrador y cada una requiere un correo electrónico válido y único.
 
 En el engranaje, **Cuenta y usuarios** permite cambiar la contraseña, cambiar el correo, activar o desactivar los avisos por correo, enviarte un correo de prueba (si el servidor tiene correo configurado) y cerrar sesión. Los administradores también crean, desactivan, eliminan y restablecen la contraseña de otras cuentas. Las pestañas SQL y Código solo están disponibles para administradores. Los administradores ven además la sección **Almacenamiento**, que indica qué base de datos y qué almacén de archivos usa el servidor y, si hay Google Drive activo, si la conexión funciona, cuántos archivos hay y cuántos faltan por subir. **Verificar conexión** consulta Drive en ese momento y **Abrir carpeta en Drive** abre la carpeta donde se guardan los archivos.
 
@@ -45,7 +45,7 @@ Todas las pestañas trabajan sobre el dataset activo. Las operaciones de limpiez
 
 ## 3. Cargar datos
 
-DuckFlow acepta datos desde archivos, comprimidos, direcciones web, Kaggle y bases de datos SQL.
+ADIAN acepta datos desde archivos, comprimidos, direcciones web, Kaggle y bases de datos SQL.
 
 **Archivos locales.** El botón **Seleccionar archivos** admite CSV, TSV, Excel (xlsx, xlsm, xls), OpenDocument (ods), JSON, JSON Lines, Parquet, XML, bases SQLite y scripts SQL. Los formatos permitidos aparecen debajo del botón. En un libro de Excel o una base SQLite, cada hoja o tabla se carga como un dataset independiente.
 
@@ -178,7 +178,7 @@ Estas variables se definen en el servicio del backend. Las claves y contraseñas
 | APP_DB | Almacenamiento de usuarios y equipos: `sqlite` (por defecto, se pierde si el servidor no tiene volumen) o `tidb` (persistente). Con `tidb` se usan las variables DB_HOST, DB_PORT, DB_USERNAME, DB_PASSWORD y DB_DATABASE, y las tablas se crean solas. |
 | APP_DB_DATABASE | Opcional: nombre de una base exclusiva para la aplicación (letras, números y guion bajo). Si no existe se crea sola, siempre que el usuario tenga permiso CREATE; si no, créala a mano. Sin esta variable se usa DB_DATABASE. |
 | FILE_STORAGE | `local` (por defecto) o `drive`. Con `drive`, los datasets, historiales y modelos se respaldan en Google Drive y se restauran tras cada despliegue. Con `APP_DB=tidb` el catálogo de datasets también queda en TiDB. |
-| GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN | Acceso a Drive con una cuenta personal (OAuth con permiso `drive.file`). Los archivos quedan en una carpeta `DuckFlow` creada por la aplicación. |
+| GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN | Acceso a Drive con una cuenta personal (OAuth con permiso `drive.file`). Los archivos quedan en una carpeta `ADIAN` creada por la aplicación. |
 | GOOGLE_SERVICE_ACCOUNT_JSON, DRIVE_FOLDER_ID | Alternativa con cuenta de servicio (JSON, o JSON en base64). Requiere un Drive compartido o una carpeta compartida con la cuenta, cuyo ID va en DRIVE_FOLDER_ID. Una cuenta de servicio no tiene espacio propio en Drive personal. |
 | APP_DB_SSL | Opcional: `true` o `false` para forzar el uso de SSL en la conexión. |
 | ADMIN_USERNAME, ADMIN_PASSWORD, ADMIN_EMAIL | Crean el primer administrador cuando aún no hay usuarios. El correo es opcional. |
@@ -221,7 +221,7 @@ Estas variables se definen en el servicio del backend. Las claves y contraseñas
 | Gantt | Diagrama de barras sobre una línea de tiempo que muestra cuándo empieza y termina cada actividad. |
 | Kanban | Método visual que organiza el trabajo en columnas, como Por hacer, En curso y Hecho. |
 | Lista | Columna de un tablero que agrupa tarjetas. |
-| Módulo | Parte independiente de DuckFlow, como Data Analyzer o Equipos. |
+| Módulo | Parte independiente de ADIAN, como Data Analyzer o Equipos. |
 | Propietario | Persona que creó un equipo y lo administra. |
 | Rol | Nivel de permisos de un usuario: administrador o analista. |
 | Sesión | Periodo durante el cual la cuenta permanece iniciada, 12 horas por defecto. |

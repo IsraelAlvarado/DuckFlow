@@ -1,0 +1,7 @@
+.mp-page { min-height: 100vh; min-height: 100dvh; background: #f8fafc; display: flex; flex-direction: column; }
+.mp-topbar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: white; border-bottom: 1px solid #e2e8f0; }
+.mp-heading { margin: 0; flex: 1; min-width: 0; font-size: 18px; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-btn { padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; color: #334155; font-weight: 600; font-size: 13px; cursor: pointer; }
+.mp-main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px 16px; text-align: center; }
+.mp-title { margin: 0; font-size: 20px; color: #0f172a; }
+.mp-text { margin: 0; max-width: 420px; font-size: 14px; color: #64748b; line-height: 1.5; }

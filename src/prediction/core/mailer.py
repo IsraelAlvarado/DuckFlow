@@ -59,7 +59,7 @@ def send_api(name: str, to: str, subject: str, body: str) -> None:
     request = urllib.request.Request(spec["url"], data=data, method="POST", headers={
         "Content-Type": "application/json", "Accept": "application/json",
         spec["auth_header"]: spec["auth_prefix"] + os.environ["MAIL_API_KEY"],
-        "User-Agent": "DuckFlow/1.0",
+        "User-Agent": "ADIAN/1.0",
     })
     try:
         with urllib.request.urlopen(request, timeout=CONFIG["timeout_seconds"]):
@@ -82,7 +82,7 @@ def send(to: str, subject: str, body: str) -> None:
     security = os.getenv("SMTP_SECURITY", CONFIG["default_security"]).lower()
     port = int(os.getenv("SMTP_PORT", CONFIG["default_port"] if security != "ssl" else 465))
     message = EmailMessage()
-    message["From"] = formataddr(("DuckFlow", sender)) if "<" not in sender else sender
+    message["From"] = formataddr(("ADIAN", sender)) if "<" not in sender else sender
     message["To"] = to
     message["Subject"] = _clean(subject)[: CONFIG["subject_max_length"]]
     message.set_content(body)

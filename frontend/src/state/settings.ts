@@ -7,7 +7,7 @@ export interface Settings {
   sidebarCollapsed: boolean;
 }
 
-const KEY = 'duckflow.settings';
+const KEY = 'adian.settings';
 const defaults: Settings = { theme: 'system', language: 'es', model: '', sidebarCollapsed: false };
 
 function read(): Settings {

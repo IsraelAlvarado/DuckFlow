@@ -30,7 +30,7 @@
   let question = '';
   let asking = false;
   let answer = '';
-  const MAP_NAME = 'duckflow-world';
+  const MAP_NAME = 'adian-world';
   let mapReady = false;
   let mapError = '';
 

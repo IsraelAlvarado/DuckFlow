@@ -1,4 +1,4 @@
--- Migration: Crear tabla de datasets para el backend DuckFlow
+-- Migration: Crear tabla de datasets para el backend ADIAN
 -- Ejecutar en el SQL Editor de Supabase
 
 CREATE TABLE IF NOT EXISTS datasets (

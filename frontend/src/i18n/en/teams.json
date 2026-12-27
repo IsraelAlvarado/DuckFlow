@@ -85,5 +85,16 @@
   "teams.views": "Board views",
   "teams.view.board": "Board",
   "teams.view.schedule": "Schedule",
-  "teams.view.gantt": "Gantt"
+  "teams.view.gantt": "Gantt",
+  "hub.reception.title": "Reception",
+  "hub.reception.text": "Registration and reception of raw material and samples.",
+  "hub.laboratory.title": "Laboratory",
+  "hub.laboratory.text": "Laboratory analyses, controls and results.",
+  "hub.primary_processes.title": "Primary processes",
+  "hub.primary_processes.text": "Tracking of the primary transformation stages.",
+  "hub.value_added.title": "Value added",
+  "hub.value_added.text": "Value-added processes and products.",
+  "hub.soon": "Under construction",
+  "hub.empty.title": "Module under construction",
+  "hub.empty.text": "This module has no features yet. It will be available soon."
 }
