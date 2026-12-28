@@ -28,9 +28,9 @@
   $: linked = receptions.find((r) => r.lot === form.lot.trim());
   $: stats = summary[method] ?? { pending: 0, completed: 0, non_compliant: 0 };
 
-  async function run(task: () => Promise<void>, ok = ''): Promise<void> {
+  async function run(task: () => Promise<void | string>, ok = ''): Promise<void> {
     busy = true; error = ''; message = '';
-    try { await task(); message = ok; }
+    try { const note = await task(); message = typeof note === 'string' ? note : ok; }
     catch (e) { error = e instanceof Error ? e.message : String(e); }
     finally { busy = false; }
   }
@@ -58,6 +58,11 @@
   const remove = (s: Sample) => {
     if (window.confirm($t('lab.confirmDelete', { code: s.code }))) run(async () => { await labApi(`/samples/${s.id}`, 'DELETE'); await load(); });
   };
+
+  const toDataset = () => run(async () => {
+    const info = await labApi(`/to-dataset?method=${method}`, 'POST');
+    return $t('lab.datasetReady', { name: info.name });
+  });
 
   const when = (value: string): string => value.replace('T', ' ');
 
@@ -90,6 +95,7 @@
       </div>
 
       {#if error}<div class="lb-alert lb-error" role="alert">{error}</div>{/if}
+      {#if message}<div class="lb-alert lb-success" role="status">{message}</div>{/if}
 
       <form class="lb-card" on:submit|preventDefault={create}>
         <h2 class="lb-title">{$t('lab.new')} - {$t(`lab.method.${method}`)}</h2>
@@ -114,6 +120,7 @@
         <div class="lb-chips">
           <span class="lb-chip">{$t('lab.pendingCount', { count: stats.pending })}</span>
           <span class="lb-chip lb-c-non_compliant">{$t('lab.nonCompliantCount', { count: stats.non_compliant })}</span>
+          <button class="lb-btn" disabled={busy || !items.length} on:click={toDataset}>{$t('lab.toDataset')}</button>
         </div>
         <div class="lb-grid">
           <label class="lb-field"><span>{$t('lab.status')}</span>

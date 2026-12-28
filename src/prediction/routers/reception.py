@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from core import reception
+from core.module_dataset import publish
 from core.deps import current_user
 
 router = APIRouter(prefix="/reception")
@@ -34,6 +35,10 @@ class ReceptionBody(BaseModel):
     containers: Optional[int] = None
     container_type: Optional[str] = None
     received_at: Optional[str] = None
+    cert_asc: Optional[str] = None
+    cert_bap: Optional[str] = None
+    sulfite: Optional[str] = None
+    contamination_free: Optional[str] = None
     notes: Optional[str] = None
 
 
@@ -55,6 +60,11 @@ def listing(date_from: str = "", date_to: str = "", q: str = "", origin_type: st
 @router.post("", status_code=201)
 def create(body: ReceptionBody, user: Dict[str, Any] = Depends(current_user)) -> Dict[str, Any]:
     return reception.create(user, body.model_dump())
+
+
+@router.post("/to-dataset")
+def to_dataset() -> Dict[str, Any]:
+    return publish("recepcion", reception.listing("", "", "", "", reception.CONFIG["max_limit"])["items"])
 
 
 @router.get("/{reception_id}")

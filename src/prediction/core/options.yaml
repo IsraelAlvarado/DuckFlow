@@ -391,11 +391,101 @@ ui:
     - {id: teams}
     - {id: reception}
     - {id: laboratory}
-    - {id: primary_processes, ready: false}
+    - {id: primary_processes}
+    - {id: production_orders, ready: false}
     - {id: value_added, ready: false}
   manual:
     path: /docs/manual.{lang}.md
     fallback_language: es
+
+module_dataset:
+  empty: No hay registros para enviar al análisis.
+  drop_columns: [id, created_at, updated_at, reception_id]
+
+flags:
+  cert_asc: ["no", "yes"]
+  cert_bap: [none, bap_2, bap_3, bap_4]
+  sulfite: [without, with]
+  contamination_free: ["yes", "no"]
+
+primary:
+  timezone: America/Guayaquil
+  delete_roles: [admin]
+  list_limit: 200
+  max_limit: 1000
+  required: [lot, production_order, room, module, product_type]
+  shifts: [first, second]
+  rooms:
+    - {id: room_1, modules: 6}
+    - {id: room_2, modules: 6}
+  product_types:
+    - {id: pud, group: peeled}
+    - {id: pyd, group: peeled}
+    - {id: ppv, group: peeled}
+    - {id: pto, group: peeled}
+    - {id: butterfly, group: peeled}
+    - {id: tail_on, group: peeled}
+    - {id: ez_peel, group: shell}
+    - {id: shell_on, group: shell}
+    - {id: hoto, group: whole}
+    - {id: pomada, group: pomada}
+  uniformity_max: {peeled: 1.4, shell: 1.5, whole: 1.4, pomada: 1.8}
+  temperature: {min: 0, max: 4, controlled: [temp_whole, temp_tail, temp_peeled, temp_hopper]}
+  max_sample_units: 100000
+  defects:
+    peeled:
+      - {id: dehydrated, max: 15}
+      - {id: dehydrated_strong, max: 3}
+      - {id: semi_pink, max: 1}
+      - {id: melanosis, max: 0}
+      - {id: fungus_bacteria, max: 3}
+      - {id: missing_cut, max: 1}
+      - {id: deep_cut, max: 1}
+      - {id: irregular_cut, max: 2}
+      - {id: veins, max: 2}
+      - {id: legs_shells, max: 1}
+      - {id: damaged_loin, max: 1}
+      - {id: broken, max: 1}
+      - {id: mistreated, max: 1}
+      - {id: no_telson, max: 1}
+      - {id: freeze_burn, max: 2}
+    shell:
+      - {id: loose_head, max: 20}
+      - {id: hanging_head, max: 5}
+      - {id: broken_hepatopancreas, max: 3}
+      - {id: flaccid, max: 15}
+      - {id: molt, max: 3}
+      - {id: light_spots, max: 10}
+      - {id: strong_spots, max: 5}
+      - {id: dehydrated, max: 15}
+      - {id: dehydrated_strong, max: 3}
+    whole:
+      - {id: semi_pink, max: 1}
+      - {id: veins, max: 15}
+      - {id: legs_shells, max: 1}
+      - {id: bad_deheading, max: 2}
+      - {id: freeze_burn, max: 2}
+    pomada:
+      - {id: dehydrated, max: 15}
+      - {id: dehydrated_strong, max: 3}
+      - {id: semi_pink, max: 2}
+      - {id: legs_shells, max: 2}
+      - {id: broken, max: 4}
+      - {id: mistreated, max: 2}
+      - {id: no_telson, max: 40}
+      - {id: burst_vein, max: 5}
+      - {id: mixed_species, max: 0}
+  messages:
+    not_found: El registro no existe.
+    bad_date: La fecha y hora deben tener el formato AAAA-MM-DDTHH:MM.
+    bad_option: "El valor de {field} no es válido."
+    bad_number: "El valor de {field} debe ser un número válido."
+    out_of_range: "El valor de {field} está fuera del rango permitido."
+    bad_defects: El registro de defectos no es válido.
+    missing: "Faltan datos obligatorios: {fields}."
+    need_units: Indica las unidades revisadas para calcular el porcentaje de defectos.
+    over_units: Los defectos superan las unidades revisadas.
+    forbidden: Tu rol no puede eliminar registros.
 
 reception:
   timezone: America/Guayaquil
@@ -431,6 +521,7 @@ reception:
     bad_date: La fecha y hora de llegada deben tener el formato AAAA-MM-DDTHH:MM.
     need_origin: Indica el proveedor o lugar de procedencia cuando es de terceros.
     need_source: Indica la estación o la piscina de origen.
+    bad_option: "El valor de {field} no es válido."
     forbidden: Tu rol no puede eliminar recepciones.
 
 laboratory:
@@ -470,8 +561,12 @@ laboratory:
         - {key: thermal_shock, type: select, options: [pass, fail], fail_values: [fail]}
         - {key: resistance, type: select, options: [pass, fail], fail_values: [fail]}
         - {key: defects, type: defects, unit: "%", limit: {max: 5}}
-        - {key: certification, type: select, options: [none, asc, bap, globalgap, organic, haccp]}
-        - {key: certification_valid, type: bool, fail_when: false, when: {field: certification, not_in: [none, ""]}}
+        - {key: cert_asc, type: select, options: ["no", "yes"]}
+        - {key: cert_bap, type: select, options: [none, bap_2, bap_3, bap_4]}
+        - {key: certification, type: select, options: [none, globalgap, organic, haccp]}
+        - {key: certification_valid, type: bool, fail_when: false}
+        - {key: sulfite, type: select, options: [without, with]}
+        - {key: contamination_free, type: select, options: ["yes", "no"], fail_values: ["no"]}
         - {key: observations, type: text}
     kjeldahl:
       prefix: KJE

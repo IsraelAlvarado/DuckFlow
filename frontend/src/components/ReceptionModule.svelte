@@ -14,6 +14,7 @@
   type Form = {
     lot: string; material: string; origin_type: string; origin_name: string; station: string; pond: string;
     weight: number | null; unit: string; containers: number | null; container_type: string; received_at: string; notes: string;
+    cert_asc: string; cert_bap: string; sulfite: string; contamination_free: string;
   };
 
   let config: ReceptionConfig | null = null;
@@ -31,6 +32,7 @@
   const blank = (cfg: ReceptionConfig): Form => ({
     lot: '', material: '', origin_type: cfg.origin_types[0], origin_name: '', station: '', pond: '', weight: null,
     unit: cfg.default_unit, containers: null, container_type: cfg.default_container, received_at: nowLocal(), notes: '',
+    cert_asc: '', cert_bap: '', sulfite: '', contamination_free: '',
   });
 
   $: canDelete = !config ? false : !$session || config.delete_roles.includes($session.user.role);
@@ -81,7 +83,8 @@
   function edit(r: Reception): void {
     editing = r.id;
     form = { lot: r.lot, material: r.material, origin_type: r.origin_type, origin_name: r.origin_name, station: r.station, pond: r.pond,
-      weight: r.weight, unit: r.unit, containers: r.containers, container_type: r.container_type, received_at: r.received_at, notes: r.notes };
+      weight: r.weight, unit: r.unit, containers: r.containers, container_type: r.container_type, received_at: r.received_at, notes: r.notes,
+      cert_asc: r.cert_asc, cert_bap: r.cert_bap, sulfite: r.sulfite, contamination_free: r.contamination_free };
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -103,6 +106,11 @@
       return $t('lab.sent', { code: sample.code, method: $t(`lab.method.${method}`) });
     });
   }
+
+  const toDataset = () => run(async () => {
+    const info = await receptionApi('/to-dataset', 'POST');
+    return $t('reception.datasetReady', { name: info.name });
+  });
 
   const clearFilters = () => { filters = { date_from: '', date_to: '', q: '', origin_type: '' }; run(load); };
 
@@ -166,6 +174,13 @@
                 {#each config.container_types as type}<option value={type}>{$t(`reception.container.${type}`)}</option>{/each}
               </select>
             </span></label>
+          {#each Object.entries(config.flags) as [flag, options] (flag)}
+            <label class="rc-field"><span>{$t(`reception.field.${flag}`)}</span>
+              <select class="rc-input" bind:value={form[flag]}>
+                <option value=""></option>
+                {#each options as option}<option value={option}>{$t(`flag.option.${option}`)}</option>{/each}
+              </select></label>
+          {/each}
           <label class="rc-field rc-wide"><span>{$t('reception.notes')}</span>
             <textarea class="rc-input" rows="2" maxlength="500" bind:value={form.notes}></textarea></label>
         </div>
@@ -197,6 +212,7 @@
               <option value={false}>{$t('reception.single')}</option>
             </select></label>
           {#if filtered}<div class="rc-field rc-end"><button class="rc-btn" on:click={clearFilters}>{$t('reception.clear')}</button></div>{/if}
+          <div class="rc-field rc-end"><button class="rc-btn" disabled={busy || !items.length} on:click={toDataset}>{$t('reception.toDataset')}</button></div>
         </div>
 
         <div class="rc-totals">

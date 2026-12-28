@@ -165,6 +165,15 @@ class Database:
                     _mysql_conn = None
         raise RuntimeError("unreachable")
 
+    def ensure_columns(self, table: str, columns: Dict[str, str]) -> None:
+        if self.mysql:
+            existing = {row[0] for row in self.rows(f"SHOW COLUMNS FROM {table}")}
+        else:
+            existing = {row[1] for row in self.rows(f"PRAGMA table_info({table})")}
+        for name, definition in columns.items():
+            if name not in existing:
+                self.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
+
     def execute(self, sql: str, args: Sequence[Any] = ()) -> int:
         return self._run(sql, args)[2]
 

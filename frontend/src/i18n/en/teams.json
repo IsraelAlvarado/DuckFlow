@@ -91,10 +91,12 @@
   "hub.laboratory.title": "Laboratory",
   "hub.laboratory.text": "Laboratory analyses, controls and results.",
   "hub.primary_processes.title": "Primary processes",
-  "hub.primary_processes.text": "Tracking of the primary transformation stages.",
+  "hub.primary_processes.text": "Quality controls by peeling room and module.",
   "hub.value_added.title": "Value added",
   "hub.value_added.text": "Value-added processes and products.",
   "hub.soon": "Under construction",
   "hub.empty.title": "Module under construction",
-  "hub.empty.text": "This module has no features yet. It will be available soon."
+  "hub.empty.text": "This module has no features yet. It will be available soon.",
+  "hub.production_orders.title": "Production orders",
+  "hub.production_orders.text": "Planning and tracking of production orders."
 }

@@ -5,6 +5,7 @@
   import TeamsModule from './components/TeamsModule.svelte';
   import ReceptionModule from './components/ReceptionModule.svelte';
   import LaboratoryModule from './components/LaboratoryModule.svelte';
+  import PrimaryModule from './components/PrimaryModule.svelte';
   import ModulePlaceholder from './components/ModulePlaceholder.svelte';
   import SettingsMenu from './components/SettingsMenu.svelte';
   import { API, authRequired, MODULE_KEY } from './state/auth';
@@ -41,6 +42,8 @@
   <ReceptionModule {ui} onHome={home} />
 {:else if current === 'laboratory'}
   <LaboratoryModule {ui} onHome={home} />
+{:else if current === 'primary_processes'}
+  <PrimaryModule {ui} onHome={home} />
 {:else if modules.some((m) => m.id === current)}
   <ModulePlaceholder id={current} {ui} onHome={home} />
 {:else}
@@ -62,6 +65,8 @@
               <path d="M18 6h12v4h-2v10l10 18a3 3 0 0 1-2.6 4.5H12.6A3 3 0 0 1 10 38l10-18V10h-2z" />
             {:else if module.id === 'primary_processes'}
               <rect x="6" y="12" width="10" height="12" rx="1.5" /><rect x="19" y="12" width="10" height="12" rx="1.5" /><rect x="32" y="12" width="10" height="12" rx="1.5" /><rect x="4" y="29" width="40" height="9" rx="4.5" />
+            {:else if module.id === 'production_orders'}
+              <rect x="10" y="6" width="28" height="36" rx="3" /><path d="M18 4h12v6H18z" /><path d="M16 20h16M16 27h16M16 34h10" />
             {:else if module.id === 'value_added'}
               <path d="M24 4l5.6 12 13 1.6-9.6 9 2.6 12.9L24 32.4 12.4 39.5 15 26.6 5.4 17.6l13-1.6z" />
             {:else}

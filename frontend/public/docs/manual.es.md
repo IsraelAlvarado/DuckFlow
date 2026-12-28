@@ -11,7 +11,7 @@ Este manual explica cada pestaña de la aplicación en el orden en que normalmen
 - **Para quién:** analistas, estudiantes y equipos que trabajan con tablas de datos.
 - **Qué se necesita:** un navegador actual en computadora o celular. No hay que instalar nada.
 - **Idioma y tema:** español e inglés, con tema claro, oscuro o automático (sección 9).
-- **Módulos:** Data Analyzer, para analizar datos, y Equipos, para organizar el trabajo en tableros (sección 10). Recepción registra la materia prima que llega e imprime etiquetas (sección 11). Laboratorio registra los análisis de las muestras y su trazabilidad (sección 12). Procesos primarios y Valor agregado están en construcción y por ahora solo muestran una pantalla vacía.
+- **Módulos:** Data Analyzer, para analizar datos, y Equipos, para organizar el trabajo en tableros (sección 10). Recepción registra la materia prima que llega e imprime etiquetas (sección 11). Laboratorio registra los análisis de las muestras y su trazabilidad (sección 12). Procesos primarios registra los controles de calidad por sala y módulo (sección 13). Órdenes de producción y Valor agregado están en construcción y por ahora solo muestran una pantalla vacía.
 - **Flujo recomendado en Data Analyzer:** Cargar, Análisis, Limpiar, Transformar, Combinar, Entrenar, Modelos, Dashboard, Exportar o imprimir.
 
 **Inicio de sesión.** Al abrir ADIAN se pide usuario y contraseña. La sesión dura 12 horas y tras 5 intentos fallidos se bloquea el acceso unos minutos. Cada persona ve únicamente sus propios datasets y modelos. Las cuentas las crea el administrador y cada una requiere un correo electrónico válido y único.
@@ -184,6 +184,8 @@ El módulo **Recepción** registra la materia prima que llega a planta e imprime
 - **Reglas.** El proveedor o lugar es obligatorio cuando la procedencia es de un tercero. Se debe indicar al menos la estación o la piscina. El peso debe ser mayor que cero y el peso en libras se convierte a kilos para los totales.
 - **Listado.** Muestra las recepciones más recientes primero, con totales de recepciones, peso (en kilos y libras) y contenedores. Se filtra por rango de fechas, procedencia y texto (lote, materia prima, proveedor, estación o piscina).
 - **Editar y eliminar.** Cualquier usuario puede editar una recepción. Eliminar está reservado a los administradores.
+- **Certificaciones y condiciones.** Cada una tiene su propia casilla para poder analizarla después: certificación ASC, certificación BAP (2, 3 o 4 estrellas), sulfito (con o sin) y libre de contaminación. El cuadro de observaciones queda solo para comentarios adicionales.
+- **Enviar al análisis.** El botón **Enviar al análisis** crea un dataset con todas las recepciones, una columna por dato, para abrirlo en Data Analyzer.
 - **Etiquetas.** **Guardar e imprimir etiquetas** guarda la recepción y abre el cuadro de impresión; el botón **Etiquetas** de cada fila reimprime. Cada etiqueta lleva el lote, el contenedor (por ejemplo Bin 2/6), materia prima, procedencia, estación o piscina, peso, fecha y hora de llegada y un código QR con el lote y el número de contenedor. El selector **Etiquetas** permite imprimir una por contenedor o una sola por recepción.
 - **Tamaño de la etiqueta.** Por defecto 100 x 60 mm. En el cuadro de impresión elige tu impresora de etiquetas, sin márgenes y a escala 100 %. El tamaño se cambia en la configuración del servidor (`reception.label`).
 
@@ -199,10 +201,25 @@ El módulo **Laboratorio** registra los análisis de las muestras que Recepción
 - **Knudsen.** Mide la sal de los productos que pasan por salmuera a partir del volumen de titulante y su normalidad, y la compara con el rango permitido.
 - **Conformidad.** Al escribir, la pantalla calcula los valores derivados y marca cada campo como conforme o no conforme frente a su límite. Al guardar, la muestra queda **Completada** con una conclusión: conforme, no conforme o incompleta.
 - **Trazabilidad.** Cada muestra guarda su historial: quién la registró, cuándo y cada vez que se registró o modificó el resultado.
+- **Certificaciones y condiciones.** En organoléptico, ASC, BAP, otra certificación, sulfito y libre de contaminación van en casillas separadas.
+- **Enviar al análisis.** Crea un dataset con las muestras del método elegido y sus resultados, una columna por dato.
 - **Eliminar.** Solo los administradores pueden eliminar muestras.
 - **Configuración.** Métodos, campos, límites, tallas, defectos y formato del código se ajustan en la sección `laboratory` de la configuración del servidor.
 
-## 13. Configuración del servidor para administradores
+## 13. Procesos primarios
+
+El módulo **Procesos primarios** registra los controles de calidad que hacen los controladores en las salas de pelado, por módulo o línea.
+
+- **Nuevo registro.** Fecha y hora, turno, sala, módulo, lote, orden de producción (OP), número de termómetro y analista. El lote se puede elegir de los de Recepción. El lote, la OP, la sala, el módulo y el tipo de producto son obligatorios.
+- **Producto.** Tipo de producto (PUD, PYD, PPV, PTO, Butterfly, Tail-on, EZ-Peel, Shell-on, HOTO o Pomada), talla, uniformidad y unidades revisadas.
+- **Temperaturas y cloro.** Temperatura de entero, cola, pelado, tolvas y ambiente, y cloro en ppm. Las temperaturas controladas deben estar entre 0 y 4 grados.
+- **Defectos.** Se anotan las unidades de cada defecto según el tipo de producto. La pantalla calcula el total de unidades, el porcentaje total y el porcentaje de cada defecto frente a su máximo permitido.
+- **Certificaciones y condiciones.** Casillas separadas para ASC, BAP, sulfito y libre de contaminación, además de acción correctiva y observaciones.
+- **Conclusión.** Conforme, no conforme (si una temperatura, la uniformidad o un defecto supera su límite) o incompleto.
+- **Listado y análisis.** Filtra por sala, conclusión, fechas, lote u OP, y envía los registros al análisis: cada defecto queda en dos columnas, unidades y porcentaje.
+- **Configuración.** Salas, módulos, turnos, tipos de producto, límites y defectos se ajustan en la sección `primary` de la configuración del servidor. Los máximos de defectos son valores de referencia tomados del formato de calidad y se deben validar con el estándar vigente.
+
+## 14. Configuración del servidor para administradores
 
 Estas variables se definen en el servicio del backend. Las claves y contraseñas nunca se escriben en el código ni en el repositorio.
 
@@ -220,6 +237,7 @@ Estas variables se definen en el servicio del backend. Las claves y contraseñas
 | MAIL_PROVIDER, MAIL_API_KEY, MAIL_FROM | Envío de correo por API HTTPS (`brevo` o `resend`). Es la opción para hosts que bloquean el SMTP, como Railway en los planes Free, Trial y Hobby. |
 | SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM, SMTP_SECURITY | Envío de correo por SMTP, cuando el host lo permite. |
 | APP_URL | Enlace que se agrega a los correos. |
+| PRIMARY_DB_PATH | Ruta del archivo SQLite de Procesos primarios cuando no se usa TiDB. |
 | LAB_DB_PATH | Ruta del archivo SQLite de Laboratorio cuando no se usa TiDB. Con `APP_DB=tidb` las muestras se guardan en TiDB. |
 | RECEPTION_DB_PATH | Ruta del archivo SQLite de Recepción cuando no se usa TiDB. Con `APP_DB=tidb` las recepciones se guardan en TiDB. |
 | SQL_ACCESS_KEY, CODE_ACCESS_KEY | Claves adicionales para las pestañas SQL y Código. |
@@ -229,7 +247,7 @@ Estas variables se definen en el servicio del backend. Las claves y contraseñas
 | DATA_DIR, DB_PATH, AUTH_DB_PATH, TEAMS_DB_PATH | Rutas de datasets, catálogo, usuarios y equipos. Apúntalas a un volumen persistente para no perder datos en cada despliegue. |
 | VITE_API_URL | En el frontend: dirección pública del backend, sin barra final. |
 
-## 14. Problemas frecuentes
+## 15. Problemas frecuentes
 
 | Síntoma | Causa probable | Solución |
 | --- | --- | --- |
@@ -246,7 +264,7 @@ Estas variables se definen en el servicio del backend. Las claves y contraseñas
 | El correo de prueba falla con "sender not verified" | El remitente no está verificado en el proveedor | Verifica en el proveedor el correo definido en MAIL_FROM |
 | Las pestañas SQL y Código no aparecen o rechazan la petición | Tu cuenta no es administrador | Pide al administrador que cambie tu rol |
 
-## 15. Glosario
+## 16. Glosario
 
 | Término | Definición |
 | --- | --- |

@@ -91,10 +91,12 @@
   "hub.laboratory.title": "Laboratorio",
   "hub.laboratory.text": "Análisis, controles y resultados de laboratorio.",
   "hub.primary_processes.title": "Procesos primarios",
-  "hub.primary_processes.text": "Seguimiento de las etapas de transformación primaria.",
+  "hub.primary_processes.text": "Controles de calidad por sala y módulo de pelado.",
   "hub.value_added.title": "Valor agregado",
   "hub.value_added.text": "Procesos y productos de valor agregado.",
   "hub.soon": "En construcción",
   "hub.empty.title": "Módulo en construcción",
-  "hub.empty.text": "Este módulo todavía no tiene funciones. Estará disponible próximamente."
+  "hub.empty.text": "Este módulo todavía no tiene funciones. Estará disponible próximamente.",
+  "hub.production_orders.title": "Órdenes de producción",
+  "hub.production_orders.text": "Planificación y seguimiento de las órdenes de producción."
 }

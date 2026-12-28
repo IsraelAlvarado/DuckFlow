@@ -22,8 +22,9 @@ MSG = CONFIG["messages"]
 DATE_FORMAT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
 COLUMNS = (
     "id, lot, material, origin_type, origin_name, station, pond, weight, unit, weight_kg, containers, "
-    "container_type, received_at, notes, created_by, created_at, updated_at"
+    "container_type, received_at, cert_asc, cert_bap, sulfite, contamination_free, notes, created_by, created_at, updated_at"
 )
+FLAGS: Dict[str, List[str]] = OPTIONS["flags"]
 _database: Optional[Database] = None
 
 
@@ -48,6 +49,7 @@ def db() -> Database:
     if _database is None:
         default = Path(os.getenv("DB_PATH", "data/catalog.sqlite")).with_name("reception.sqlite")
         _database = Database(lambda: Path(os.getenv("RECEPTION_DB_PATH", str(default))), _sqlite_setup)
+        _database.ensure_columns("receptions", {key: "VARCHAR(20) NOT NULL DEFAULT ''" for key in FLAGS})
     return _database
 
 
@@ -55,7 +57,7 @@ def public_config() -> Dict[str, Any]:
     return {key: CONFIG[key] for key in (
         "materials", "origin_types", "units", "default_unit", "container_types", "default_container",
         "max_weight", "max_containers", "list_limit", "label", "delete_roles",
-    )}
+    )} | {"flags": FLAGS}
 
 
 def now_local() -> str:
@@ -84,6 +86,10 @@ def _clean(body: Dict[str, Any]) -> Dict[str, Any]:
         "container_type": text("container_type") or CONFIG["default_container"],
         "received_at": text("received_at") or now_local(), "notes": text("notes")[:500], "lot": text("lot"),
     }
+    for key, options in FLAGS.items():
+        data[key] = text(key)
+        if data[key] and data[key] not in options:
+            raise HTTPException(400, MSG["bad_option"].format(field=key))
     if not data["material"]:
         raise HTTPException(400, MSG["bad_material"])
     if data["origin_type"] not in CONFIG["origin_types"]:
@@ -134,10 +140,12 @@ def create(user: Dict[str, Any], body: Dict[str, Any]) -> Dict[str, Any]:
     reception_id = uuid.uuid4().hex[:12]
     db().execute(
         "INSERT INTO receptions (id, lot, material, origin_type, origin_name, station, pond, weight, unit, weight_kg, "
-        "containers, container_type, received_at, notes, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "containers, container_type, received_at, cert_asc, cert_bap, sulfite, contamination_free, notes, created_by) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [reception_id, data["lot"], data["material"], data["origin_type"], data["origin_name"], data["station"],
          data["pond"], data["weight"], data["unit"], data["weight_kg"], data["containers"], data["container_type"],
-         data["received_at"], data["notes"], user["username"]],
+         data["received_at"], data["cert_asc"], data["cert_bap"], data["sulfite"], data["contamination_free"],
+         data["notes"], user["username"]],
     )
     return get(reception_id)
 
@@ -149,11 +157,13 @@ def update(reception_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
     _check_lot(data["lot"], reception_id)
     db().execute(
         "UPDATE receptions SET lot = ?, material = ?, origin_type = ?, origin_name = ?, station = ?, pond = ?, weight = ?, "
-        "unit = ?, weight_kg = ?, containers = ?, container_type = ?, received_at = ?, notes = ?, "
+        "unit = ?, weight_kg = ?, containers = ?, container_type = ?, received_at = ?, cert_asc = ?, cert_bap = ?, "
+        "sulfite = ?, contamination_free = ?, notes = ?, "
         "updated_at = CURRENT_TIMESTAMP WHERE id = ?",
         [data["lot"], data["material"], data["origin_type"], data["origin_name"], data["station"], data["pond"],
          data["weight"], data["unit"], data["weight_kg"], data["containers"], data["container_type"],
-         data["received_at"], data["notes"], reception_id],
+         data["received_at"], data["cert_asc"], data["cert_bap"], data["sulfite"], data["contamination_free"],
+         data["notes"], reception_id],
     )
     return get(reception_id)
 

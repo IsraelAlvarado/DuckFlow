@@ -117,6 +117,10 @@ CREATE TABLE IF NOT EXISTS receptions (
     containers INT NOT NULL,
     container_type VARCHAR(20) NOT NULL,
     received_at VARCHAR(16) NOT NULL,
+    cert_asc VARCHAR(20) NOT NULL DEFAULT '',
+    cert_bap VARCHAR(20) NOT NULL DEFAULT '',
+    sulfite VARCHAR(20) NOT NULL DEFAULT '',
+    contamination_free VARCHAR(20) NOT NULL DEFAULT '',
     notes VARCHAR(500) NOT NULL DEFAULT '',
     created_by VARCHAR(40) NOT NULL DEFAULT '',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -169,4 +173,50 @@ CREATE TABLE IF NOT EXISTS lab_events (
     created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
     KEY lab_events_sample (sample_id, created_at)
+);
+
+CREATE TABLE IF NOT EXISTS primary_records (
+    id VARCHAR(32) NOT NULL,
+    recorded_at VARCHAR(16) NOT NULL,
+    lot VARCHAR(40) NOT NULL,
+    production_order VARCHAR(60) NOT NULL DEFAULT '',
+    shift VARCHAR(60) NOT NULL DEFAULT '',
+    room VARCHAR(60) NOT NULL DEFAULT '',
+    module VARCHAR(60) NOT NULL DEFAULT '',
+    thermometer VARCHAR(60) NOT NULL DEFAULT '',
+    analyst VARCHAR(60) NOT NULL DEFAULT '',
+    product_type VARCHAR(60) NOT NULL DEFAULT '',
+    size VARCHAR(60) NOT NULL DEFAULT '',
+    uniformity DOUBLE NULL,
+    temp_whole DOUBLE NULL,
+    temp_tail DOUBLE NULL,
+    temp_peeled DOUBLE NULL,
+    temp_hopper DOUBLE NULL,
+    temp_ambient DOUBLE NULL,
+    chlorine_ppm DOUBLE NULL,
+    sample_units INT NULL,
+    defects_units INT NULL,
+    defects_pct DOUBLE NULL,
+    cert_asc VARCHAR(20) NOT NULL DEFAULT '',
+    cert_bap VARCHAR(20) NOT NULL DEFAULT '',
+    sulfite VARCHAR(20) NOT NULL DEFAULT '',
+    contamination_free VARCHAR(20) NOT NULL DEFAULT '',
+    corrective_action VARCHAR(600) NOT NULL DEFAULT '',
+    observations VARCHAR(600) NOT NULL DEFAULT '',
+    conclusion VARCHAR(20) NOT NULL DEFAULT '',
+    created_by VARCHAR(60) NOT NULL DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY primary_records_time (recorded_at),
+    KEY primary_records_lot (lot)
+);
+
+CREATE TABLE IF NOT EXISTS primary_defects (
+    record_id VARCHAR(32) NOT NULL,
+    defect VARCHAR(60) NOT NULL,
+    units INT NOT NULL,
+    pct DOUBLE NULL,
+    max_pct DOUBLE NULL,
+    PRIMARY KEY (record_id, defect)
 );

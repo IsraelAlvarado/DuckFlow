@@ -391,3 +391,22 @@ def summary() -> Dict[str, Any]:
         if row["conclusion"] == "non_compliant":
             bucket["non_compliant"] += row["n"]
     return out
+
+
+def dataset_rows(method: str) -> List[Dict[str, Any]]:
+    _method(method)
+    samples = db().all(f"SELECT {SAMPLE_COLUMNS} FROM lab_samples WHERE method = ? ORDER BY sampled_at", [method])
+    results = {row["sample_id"]: row for row in db().all("SELECT * FROM lab_results")}
+    rows: List[Dict[str, Any]] = []
+    for sample in samples:
+        row = {**sample, "analyst": None, "analyzed_at": None}
+        result = results.get(sample["id"])
+        if result:
+            data = json.loads(result["data"])
+            for key, value in (data.pop("defects", None) or {}).items():
+                row[f"defect_{key}_units"] = value
+            row.update(data)
+            row.update({f"calc_{k}": v for k, v in json.loads(result["computed"]).items()})
+            row.update(analyst=result["analyst"], analyzed_at=result["analyzed_at"])
+        rows.append(row)
+    return rows

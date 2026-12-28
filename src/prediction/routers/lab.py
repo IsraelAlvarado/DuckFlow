@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from core import lab
+from core.module_dataset import publish
 from core.deps import current_user
 
 router = APIRouter(prefix="/lab")
@@ -87,3 +88,8 @@ def delete(sample_id: str, user: Dict[str, Any] = Depends(current_user)) -> Dict
         raise HTTPException(403, lab.MSG["forbidden"])
     lab.delete_sample(sample_id)
     return {"ok": True}
+
+
+@router.post("/to-dataset")
+def to_dataset(method: str) -> Dict[str, Any]:
+    return publish(f"laboratorio_{method}", lab.dataset_rows(method))
